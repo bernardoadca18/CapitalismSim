@@ -180,6 +180,19 @@ public static class SimulationStateFingerprint
             }
         }
 
+        if (state.BasicEconomy is { } economy)
+        {
+            builder.Add("basic-economy");
+            builder.Add(economy.SellerId.EntityId.Value);
+            builder.Add(economy.InitialInputs);
+            builder.Add(economy.DailyProductionLimit);
+            builder.Add(economy.UnitPrice.MinorUnits);
+            builder.Add(economy.UnitsProduced);
+            builder.Add(economy.UnitsDemanded);
+            builder.Add(economy.UnitsSold);
+            builder.Add(economy.Revenue.MinorUnits);
+        }
+
         return builder.Build();
     }
 }

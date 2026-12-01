@@ -111,15 +111,15 @@ public class CompaniesStateTests
         var company = new Company(companyId, "Acme Corp", treasuryId);
         _companies.CreateCompany(company, _ledger);
 
-        var (isValid, violations) = _companies.ValidateIntegrity(_ledger);
-        Assert.True(isValid);
-        Assert.Empty(violations);
+        var validation = _companies.ValidateIntegrity(_ledger);
+        Assert.True(validation.IsValid);
+        Assert.Empty(validation.Violations);
 
         // Corrupted treasury account owner
         var corruptedLedger = new MoneyLedger(CurrencyCode.USD);
         corruptedLedger.CreateAccount(treasuryId, new EntityId(999)); // Wrong owner
-        var (corruptedValid, corruptedViolations) = _companies.ValidateIntegrity(corruptedLedger);
-        Assert.False(corruptedValid);
-        Assert.NotEmpty(corruptedViolations);
+        var corruptedValidation = _companies.ValidateIntegrity(corruptedLedger);
+        Assert.False(corruptedValidation.IsValid);
+        Assert.NotEmpty(corruptedValidation.Violations);
     }
 }

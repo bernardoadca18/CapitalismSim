@@ -16,9 +16,9 @@ public static class KernelSnapshotWriter
     /// The snapshot schema version produced by this build.
     /// </summary>
     /// <remarks>
-    /// This is now derived from <see cref="SimulationSnapshotWriter.CurrentFormatVersion"/>.
+    /// The kernel format uses the version without the basic economy section.
     /// </remarks>
-    public const int CurrentFormatVersion = SimulationSnapshotWriter.CurrentFormatVersion;
+    public const int CurrentFormatVersion = SimulationSnapshotWriter.PreviousFormatVersion;
 
     /// <summary>
     /// Captures the current state of the simulation engine into a legacy kernel snapshot.
@@ -26,6 +26,10 @@ public static class KernelSnapshotWriter
     public static KernelSnapshotDto Capture(SimulationEngine engine)
     {
         ArgumentNullException.ThrowIfNull(engine);
+        if (engine.State.BasicEconomy is not null)
+        {
+            throw new InvalidOperationException("Use the simulation snapshot writer for a basic economy world.");
+        }
 
         // Delegate to the new writer and convert
         var snapshot = SimulationSnapshotWriter.Capture(engine);

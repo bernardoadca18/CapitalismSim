@@ -114,7 +114,7 @@ public class Phase3ScenarioTests
     }
 
     [Fact]
-    public void AdvanceByDays_WithSufficientFunds_NoArrears()
+    public void AdvanceByDays_FullYear_RecordsArrearsAfterTreasuriesRunOut()
     {
         var scenario = Phase3Scenario.Create(seed: 123456);
 
@@ -123,9 +123,12 @@ public class Phase3ScenarioTests
 
         var summary = scenario.GetSummary();
 
-        // Companies should still have money (started with $100k each)
-        // and employees should have been paid regularly
+        Assert.Equal(0, summary.TotalCompanyTreasury.MinorUnits);
+        Assert.Equal(20000000, summary.TotalPersonalBalance.MinorUnits);
+        Assert.Equal(40000000, summary.TotalUnpaidWages.MinorUnits);
+        Assert.Equal(summary.ActiveContracts, summary.ContractsInArrears);
         Assert.True(summary.SupplyAccountingValid);
+        Assert.True(summary.IntegrityValid);
     }
 
     [Fact]
@@ -168,6 +171,7 @@ public class Phase3ScenarioTests
         var summary2 = scenario2.GetSummary();
 
         // Same seed should produce identical results
+        Assert.Equal(summary1.CanonicalFingerprint, summary2.CanonicalFingerprint);
         Assert.Equal(summary1.TotalHouseholdMoneySupply, summary2.TotalHouseholdMoneySupply);
         Assert.Equal(summary1.TotalCompanyTreasury, summary2.TotalCompanyTreasury);
         Assert.Equal(summary1.TotalUnpaidWages, summary2.TotalUnpaidWages);

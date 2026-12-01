@@ -4,19 +4,18 @@ A systemic, single-player capitalism/economy simulator, engineered
 engine-agnostic from day one. `CapitalismSim` is a **working name** for the
 repository, not a final product title.
 
-## What this is (and is not)
+## Project scope
 
-This is a **socioeconomic simulation kernel**, not a game engine project.
+The project currently runs as a **headless socioeconomic simulation**.
 The long-term vision (see [`docs/VISION.md`](docs/VISION.md)) is a
 single-player game where careers, companies, banking, real estate, and
 markets all affect each other through one shared, deterministic
 simulation. A future Godot .NET frontend will visualize that simulation —
 it does not exist yet, and nothing in this repository depends on it.
 
-## Current state: Phase 0 + Phase 1
+## Current state through Phase 4
 
-This delivery implements exactly two phases from
-[`docs/ROADMAP.md`](docs/ROADMAP.md):
+See [`docs/ROADMAP.md`](docs/ROADMAP.md) for the completed milestones:
 
 - **Phase 0 — Technical constitution**: repository layout, coding
   standards, CI, and foundational documentation.
@@ -25,10 +24,13 @@ This delivery implements exactly two phases from
   derivation, command/event infrastructure, a headless runner, kernel
   snapshotting, and benchmarks.
 
-No economic domain (people, jobs, companies, money, property, banking,
-markets, vehicles, crime, law enforcement, or anything else from Phase 2
-onward) is implemented. See [`docs/GAME_DESIGN.md`](docs/GAME_DESIGN.md)
-for what's planned and explicitly marked as future.
+- **Phase 2 — People, households, and money**: detailed population and
+  aggregate cohorts, accounts and supply accounting, daily household needs,
+  and domain snapshots.
+- **Phase 3 — Companies and employment**: companies, treasuries, job positions,
+  employment contracts, hiring, termination, payroll and wage arrears.
+- **Phase 4 — Basic economy**: production from finite inputs, household
+  purchases, market pricing, and company sales revenue.
 
 **Godot is not integrated.** It will not be until Phase 9. See
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
@@ -41,13 +43,14 @@ CapitalismSim/
 ├── docs/                  Vision, architecture, design, ADRs, roadmap
 ├── scripts/verify.sh      One-shot local validation script
 ├── src/
-│   ├── Simulation.Core/         Pure C# simulation kernel (no dependencies)
-│   ├── Simulation.Persistence/  Kernel snapshot save/load (JSON, Phase 1)
+│   ├── Simulation.Core/         Pure C# simulation kernel and economic domains
+│   ├── Simulation.Persistence/  Versioned JSON snapshots
 │   ├── Simulation.Headless/     CLI runner, no engine required
 │   └── Simulation.Benchmarks/   BenchmarkDotNet baselines
 ├── tests/
 │   ├── Simulation.Core.Tests/
-│   └── Simulation.Persistence.Tests/
+│   ├── Simulation.Persistence.Tests/
+│   └── Simulation.Headless.Tests/
 ├── AGENTS.md              Rules and commands for coding agents
 └── CapitalismSim.sln
 ```
@@ -77,7 +80,7 @@ The simulation runs entirely without any engine or graphical frontend:
 
 ```bash
 dotnet run --project src/Simulation.Headless -c Release -- \
-  --seed 123456 \
+  --phase4 --seed 123456 \
   --duration-days 365
 ```
 
@@ -86,15 +89,19 @@ Other options:
 ```bash
 # Verify that two runs with the same seed produce the same fingerprint.
 dotnet run --project src/Simulation.Headless -c Release -- \
-  --seed 123456 --duration-days 365 --verify-determinism
+  --phase4 --seed 123456 --duration-days 365 --verify-determinism
 
-# Save a kernel snapshot after advancing.
+# Compare a continuous run with one that saves and resumes.
 dotnet run --project src/Simulation.Headless -c Release -- \
-  --seed 123456 --duration-days 180 --save /tmp/mysave.json
+  --phase4 --seed 123456 --duration-days 365 --verify-save-load
+
+# Save a Phase 4 snapshot after advancing.
+dotnet run --project src/Simulation.Headless -c Release -- \
+  --phase4 --seed 123456 --duration-days 180 --save /tmp/mysave.json
 
 # Resume from a snapshot and keep advancing.
 dotnet run --project src/Simulation.Headless -c Release -- \
-  --load /tmp/mysave.json --duration-days 185
+  --phase4 --load /tmp/mysave.json --duration-days 185
 ```
 
 Run `--help` for the full option list.
@@ -111,10 +118,13 @@ interpret results — this phase establishes a baseline, not a fixed target.
 ## Verification script
 
 ```bash
-./scripts/verify.sh
+bash scripts/verify.sh
 ```
 
-Runs restore, build, test, and a headless smoke test in one shot.
+Runs restore, the Release build and test suite, and headless checks through
+Phase 4. The Phase 3 and Phase 4 checks cover a simulated year,
+determinism, and JSON save/load equivalence. CI runs the same script
+with a TRX test logger.
 
 ## Documentation index
 
@@ -123,7 +133,7 @@ Runs restore, build, test, and a headless smoke test in one shot.
 | [VISION.md](docs/VISION.md) | Why this project exists, at a glance |
 | [GAME_DESIGN.md](docs/GAME_DESIGN.md) | Planned systems, current vs. future |
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Dependency graph, invariants, threading |
-| [DOMAIN_MODEL.md](docs/DOMAIN_MODEL.md) | What Phase 1 actually models |
+| [DOMAIN_MODEL.md](docs/DOMAIN_MODEL.md) | Kernel, population, money, companies and employment |
 | [SIMULATION_MODEL.md](docs/SIMULATION_MODEL.md) | Time, scheduling, LOD philosophy |
 | [PERFORMANCE_BUDGET.md](docs/PERFORMANCE_BUDGET.md) | Benchmarking approach |
 | [TESTING_STRATEGY.md](docs/TESTING_STRATEGY.md) | Test categories and coverage |
@@ -134,7 +144,7 @@ Runs restore, build, test, and a headless smoke test in one shot.
 
 ## Roadmap (summary)
 
-Phases 0–1 are implemented here. Phases 2–8 (people, companies, property,
-banking, markets, consolidation/stress-testing) are future headless-only
-milestones. Phase 9 is the first Godot integration. See
+Phases 0–4 are complete. Phase 5 adds fundamental properties.
+The headless roadmap continues through Phase 8, followed by the first Godot
+integration in Phase 9. See
 [`docs/ROADMAP.md`](docs/ROADMAP.md) for details.

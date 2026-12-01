@@ -1,5 +1,6 @@
 using CapitalismSim.Simulation.Core.Companies;
 using CapitalismSim.Simulation.Core.Economics;
+using CapitalismSim.Simulation.Core.Entities;
 using CapitalismSim.Simulation.Core.Employment;
 using CapitalismSim.Simulation.Core.Population;
 
@@ -47,6 +48,21 @@ public sealed class SimulationState
     /// </summary>
     public EmploymentState Employment { get; }
 
+    public BasicEconomyState? BasicEconomy { get; internal set; }
+
+    /// <summary>Enables the market for essential goods in a world.</summary>
+    public void EnableBasicEconomy(CompanyId sellerId, long initialInputs, int dailyProductionLimit)
+    {
+        if (BasicEconomy is not null || !Companies.CompanyExists(sellerId))
+        {
+            throw new InvalidOperationException("The market needs an existing seller and can only be enabled once.");
+        }
+
+        BasicEconomy = new BasicEconomyState(
+            sellerId, initialInputs, dailyProductionLimit, new Money(2500, MoneyLedger.Currency),
+            unitsProduced: 0, unitsDemanded: 0, unitsSold: 0, Money.Zero(MoneyLedger.Currency));
+    }
+
     /// <summary>
     /// Creates a new empty simulation state with the specified currency.
     /// </summary>
@@ -89,6 +105,9 @@ public sealed class SimulationState
             MoneyLedger.Clone(),
             Population.Clone(),
             Companies.Clone(),
-            Employment.Clone());
+            Employment.Clone())
+        {
+            BasicEconomy = BasicEconomy?.Clone(),
+        };
     }
 }

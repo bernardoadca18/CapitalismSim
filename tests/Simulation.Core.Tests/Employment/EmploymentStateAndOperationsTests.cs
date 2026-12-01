@@ -17,10 +17,10 @@ public class EmploymentStateAndOperationsTests
 
     private (PersonId PersonId, AccountId PersonalAccountId) CreatePerson(long idVal, long accIdVal)
     {
-        var personId = new PersonId(new EntityId((ulong)idVal));
-        var householdId = new HouseholdId(new EntityId((ulong)(idVal + 1000)));
-        var householdAccId = new AccountId(new EntityId((ulong)(idVal + 2000)));
-        var personalAccountId = new AccountId(new EntityId((ulong)accIdVal));
+        var personId = new PersonId(new EntityId(idVal));
+        var householdId = new HouseholdId(new EntityId(idVal + 1000));
+        var householdAccId = new AccountId(new EntityId(idVal + 2000));
+        var personalAccountId = new AccountId(new EntityId(accIdVal));
 
         _population.CreateHousehold(householdId, householdAccId);
         _ledger.CreateAccount(householdAccId, householdId.EntityId);
@@ -34,14 +34,14 @@ public class EmploymentStateAndOperationsTests
 
     private (CompanyId CompanyId, JobPositionId PositionId) CreateCompanyAndPosition(long compIdVal, long posIdVal, long payAmount = 50000)
     {
-        var companyId = new CompanyId(new EntityId((ulong)compIdVal));
-        var treasuryId = new AccountId(new EntityId((ulong)(compIdVal + 100)));
+        var companyId = new CompanyId(new EntityId(compIdVal));
+        var treasuryId = new AccountId(new EntityId(compIdVal + 100));
         _ledger.CreateAccount(treasuryId, companyId.EntityId);
 
         var company = new Company(companyId, $"Company-{compIdVal}", treasuryId);
         _companies.CreateCompany(company, _ledger);
 
-        var posId = new JobPositionId(new EntityId((ulong)posIdVal));
+        var posId = new JobPositionId(new EntityId(posIdVal));
         var compensation = new CompensationTerms(payAmount, 30, CurrencyCode.USD);
         var position = new JobPosition(posId, companyId, JobRoleCode.GeneralWorker, compensation);
         _companies.AddPosition(position);
@@ -163,6 +163,7 @@ public class EmploymentStateAndOperationsTests
         var contractId = handler.Execute(new HirePersonCommand { PersonId = personId, JobPositionId = posId, StartDayIndex = 0 });
 
         var payroll = _employment.GetPayrollState(contractId);
+        Assert.NotNull(payroll);
         payroll.AccrueUnpaidWages(15000);
 
         // Invalid termination: end day < start day

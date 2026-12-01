@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace CapitalismSim.Simulation.Persistence.Snapshots;
 
 /// <summary>
@@ -21,10 +23,7 @@ namespace CapitalismSim.Simulation.Persistence.Snapshots;
 /// </remarks>
 public sealed record SimulationSnapshotDto
 {
-    /// <summary>
-    /// The schema version of this snapshot. Must match
-    /// <see cref="SimulationSnapshotWriter.CurrentFormatVersion"/> exactly to be loaded.
-    /// </summary>
+    /// <summary>Format version 6 for earlier scenarios or 7 for the basic economy.</summary>
     public required int FormatVersion { get; init; }
 
     /// <summary>The kernel state (world seed, clock, entity allocator, event bus).</summary>
@@ -41,6 +40,22 @@ public sealed record SimulationSnapshotDto
 
     /// <summary>The employment state (Phase 3+). Null for pre-Phase 3 snapshots.</summary>
     public EmploymentSnapshotDto? Employment { get; init; }
+
+    /// <summary>The producer, inventories, market price, and cumulative sales (Phase 4).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public BasicEconomySnapshotDto? BasicEconomy { get; init; }
+}
+
+public sealed record BasicEconomySnapshotDto
+{
+    public required long SellerId { get; init; }
+    public required long InitialInputs { get; init; }
+    public required int DailyProductionLimit { get; init; }
+    public required long UnitPriceMinorUnits { get; init; }
+    public required long UnitsProduced { get; init; }
+    public required long UnitsDemanded { get; init; }
+    public required long UnitsSold { get; init; }
+    public required long RevenueMinorUnits { get; init; }
 }
 
 /// <summary>

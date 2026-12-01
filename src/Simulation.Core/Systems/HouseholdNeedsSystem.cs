@@ -9,8 +9,7 @@ namespace CapitalismSim.Simulation.Core.Systems;
 
 /// <summary>
 /// A simulation system that processes household needs on a daily basis.
-/// Each tick, it withdraws money from household accounts to "pay for" basic needs
-/// and records the satisfaction level.
+/// Records the needs households satisfy through the ledger and, in Phase 4, the market.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -28,11 +27,8 @@ namespace CapitalismSim.Simulation.Core.Systems;
 /// 5. Money is destroyed via ExternalDebit (represents consumption)
 /// </para>
 /// <para>
-/// Future phases will add:
-/// - Needs varying by household composition (children vs adults)
-/// - Price adjustments based on market conditions
-/// - Partial fulfillment prioritization (food before luxuries)
-/// - Health consequences of chronic shortfalls
+/// With the basic economy enabled, essential goods satisfy the per-person need
+/// through a transfer to the producer. Housing and utilities use external debits.
 /// </para>
 /// </remarks>
 public sealed class HouseholdNeedsSystem : ISimulationSystem
@@ -67,6 +63,12 @@ public sealed class HouseholdNeedsSystem : ISimulationSystem
         var population = state.Population;
         var ledger = state.MoneyLedger;
 
+        if (state.BasicEconomy is { } economy)
+        {
+            ProcessMarketNeeds(state, economy);
+            return;
+        }
+
         // Process each household
         foreach (var householdId in population.GetAllHouseholdIds())
         {
@@ -94,20 +96,82 @@ public sealed class HouseholdNeedsSystem : ISimulationSystem
             return; // No needs to satisfy
         }
 
-        AccountId accountId = household.AccountId;
-        Money balance = ledger.GetBalance(accountId);
+        Money amountToSpend = PayExternalNeeds(ledger, household.AccountId, totalNeeds);
+        RecordAndFinalizeDay(household.Id, amountToSpend, memberCount, population);
+    }
 
-        // Determine how much can be spent (lesser of needs or balance)
-        Money amountToSpend = balance < totalNeeds ? balance : totalNeeds;
+    private void ProcessMarketNeeds(SimulationState state, BasicEconomyState economy)
+    {
+        var population = state.Population;
+        var ledger = state.MoneyLedger;
+        var seller = state.Companies.GetCompany(economy.SellerId)
+            ?? throw new InvalidOperationException("The market seller no longer exists.");
+        long openingStock = economy.AvailableStock;
+        long previousDemand = economy.UnitsDemanded;
+        Money otherNeeds = _needsProfile.DailyHousingCost + _needsProfile.DailyUtilitiesCost;
 
-        if (!amountToSpend.IsZero)
+        foreach (var householdId in population.GetAllHouseholdIds().OrderBy(id => id.EntityId.Value))
         {
-            // Withdraw from household account (money is consumed/destroyed)
-            ledger.ExternalDebit(accountId, amountToSpend, MoneyFlowReason.BasicNeeds);
+            var household = population.GetHousehold(householdId);
+            if (household is null || household.MemberCount == 0)
+            {
+                continue;
+            }
+
+            int available = (int)Math.Min(household.MemberCount, economy.AvailableStock);
+            Money budget = economy.UnitPrice * available + otherNeeds;
+            FundSharedAccount(household, population, ledger, budget);
+
+            int consumed = economy.Buy(household.MemberCount, household.AccountId, seller.TreasuryAccountId, ledger);
+            Money satisfied = _needsProfile.DailyEssentialCostPerMember * consumed
+                + PayExternalNeeds(ledger, household.AccountId, otherNeeds);
+            RecordAndFinalizeDay(householdId, satisfied, household.MemberCount, population);
         }
 
-        // Record satisfaction for this household and finalize the day
-        RecordAndFinalizeDay(household.Id, amountToSpend, memberCount, population);
+        economy.UpdatePrice(openingStock, economy.UnitsDemanded - previousDemand);
+    }
+
+    private static void FundSharedAccount(Household household, PopulationState population, MoneyLedger ledger, Money budget)
+    {
+        Money needed = budget - ledger.GetBalance(household.AccountId);
+        if (needed.MinorUnits <= 0)
+        {
+            return;
+        }
+
+        foreach (var memberId in household.Members.OrderBy(id => id.EntityId.Value))
+        {
+            AccountId personalAccount = population.GetPerson(memberId).PersonalAccountId;
+            if (personalAccount.IsNone)
+            {
+                continue;
+            }
+
+            Money balance = ledger.GetBalance(personalAccount);
+            Money contribution = balance < needed ? balance : needed;
+            if (!contribution.IsZero)
+            {
+                ledger.Transfer(personalAccount, household.AccountId, contribution);
+                needed -= contribution;
+            }
+
+            if (needed.IsZero)
+            {
+                break;
+            }
+        }
+    }
+
+    private static Money PayExternalNeeds(MoneyLedger ledger, AccountId accountId, Money cost)
+    {
+        Money balance = ledger.GetBalance(accountId);
+        Money spent = balance < cost ? balance : cost;
+        if (!spent.IsZero)
+        {
+            ledger.ExternalDebit(accountId, spent, MoneyFlowReason.BasicNeeds);
+        }
+
+        return spent;
     }
 
     private void RecordAndFinalizeDay(HouseholdId householdId, Money satisfied, int memberCount, PopulationState population)

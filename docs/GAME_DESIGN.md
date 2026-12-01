@@ -1,34 +1,32 @@
 # Game Design (high level)
 
-This document lists the systems envisioned for the finished game, and is
-explicit about what exists in code today versus what is planned. **No
-system below marked FUTURE has any implementation in this repository.**
-Their presence here is roadmap context for future phases and for AI
-agents planning subsequent work — see `AGENTS.md`.
+The game design builds on the headless simulation described in
+[`DOMAIN_MODEL.md`](DOMAIN_MODEL.md). See [`ROADMAP.md`](ROADMAP.md)
+for milestone order.
 
-## Implemented in this delivery (Phase 0 + Phase 1)
+## Implemented through Phase 4
 
-Nothing from the list below. Phase 1 is purely the simulation kernel
-(time, scheduling, ids, randomness, commands, events, persistence
-foundation) — see `SIMULATION_MODEL.md` and `DOMAIN_MODEL.md`.
+- People, households, shared and personal accounts, population cohorts,
+  and daily household needs.
+- Companies, job positions, compensation terms, hiring, termination,
+  payroll, and wage arrears.
+- Production and household consumption of one essential good, with
+  limited inputs, stock, bounded price adjustments, and sales revenue.
 
-## Planned systems (all FUTURE, phase TBD per `ROADMAP.md`)
+## Planned systems
 
-### People and households — FUTURE
-- Individual people with careers, income, and consumption
-- Households/families and their shared finances
-- Population represented at varying resolution (see `SIMULATION_MODEL.md`
-  §"Simulation LOD")
+### People and households
+- Consumption of a broader range of goods and services.
+- Dynamic changes between individual and aggregate population detail.
 
-### Employment and careers — FUTURE
-- Jobs, salaries, career progression
+### Employment and careers
+- Career progression and playable shifts.
 - Active professions: taxi driver, rideshare/app driver, bus driver,
   courier, truck driver, hearse/funeral driver, etc.
 
-### Companies — FUTURE
-- Founding and operating companies
-- Hiring workers, running physical establishments
-- Production and consumption of goods
+### Companies
+- Founding and operating companies as a player.
+- Physical establishments and a broader range of production and sales.
 
 ### Property and real estate — FUTURE
 - Owning land, constructing and managing buildings

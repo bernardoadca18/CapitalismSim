@@ -238,8 +238,8 @@ public sealed class EmploymentState
                     $"Contract {contractId} references non-existent company {contract.CompanyId}.");
             }
 
-            // Validate position exists
-            if (!companies.PositionExists(contract.JobPositionId))
+            // Historical contracts can outlive a removed position.
+            if (contract.IsActive && !companies.PositionExists(contract.JobPositionId))
             {
                 violations.Add(
                     $"Contract {contractId} references non-existent position {contract.JobPositionId}.");

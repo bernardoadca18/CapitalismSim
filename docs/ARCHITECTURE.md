@@ -3,16 +3,12 @@
 ## Dependency graph
 
 ```text
-Simulation.Headless
-        │
-        ▼
-Simulation.Core  ◄──────────  Simulation.Persistence
-        ▲
-        │
-Simulation.Benchmarks
-
-Simulation.Core.Tests        ──depends on──► Simulation.Core
-Simulation.Persistence.Tests ──depends on──► Simulation.Core, Simulation.Persistence
+Simulation.Persistence      → Simulation.Core
+Simulation.Headless         → Simulation.Core, Simulation.Persistence
+Simulation.Benchmarks       → Simulation.Core, Simulation.Persistence
+Simulation.Core.Tests       → Simulation.Core
+Simulation.Persistence.Tests → Simulation.Core, Simulation.Persistence, Simulation.Headless
+Simulation.Headless.Tests   → Simulation.Headless
 ```
 
 Concretely:
@@ -25,7 +21,8 @@ Concretely:
 - **`Simulation.Benchmarks`** depends on `Simulation.Core` and
   `Simulation.Persistence` (the latter only to benchmark snapshot
   serialization).
-- Test projects depend only on the project(s) they test.
+- Persistence tests use the headless Phase 3 scenario as an integration
+  fixture. That reference belongs to the test project.
 
 This is enforced by `ProjectReference` entries in each `.csproj`, not by
 convention alone — see each project file for the authoritative statement.
@@ -34,8 +31,8 @@ convention alone — see each project file for the authoritative statement.
 
 | Project | Responsibility |
 |---|---|
-| `Simulation.Core` | Logical time, deterministic scheduler, entity ids, deterministic PRNG and stream derivation, command/event infrastructure, the top-level `SimulationEngine`. No I/O, no filesystem, no console. |
-| `Simulation.Persistence` | Capturing kernel state into a versioned, serializable snapshot and restoring it. Owns the one place in this repository that knows about JSON files. |
+| `Simulation.Core` | Deterministic engine, population, household needs, money ledger, companies, employment, payroll, production, and basic market. |
+| `Simulation.Persistence` | Capturing, validating, and restoring versioned JSON snapshots of the kernel and economic domains. |
 | `Simulation.Headless` | A CLI that exercises the kernel end-to-end without any engine: constructs an engine, advances it, optionally saves/loads, and reports diagnostics. Contains the Phase 1 diagnostic probe systems (see `docs/SIMULATION_MODEL.md`). |
 | `Simulation.Benchmarks` | BenchmarkDotNet baselines for kernel hot paths. |
 
@@ -111,12 +108,12 @@ that work.
 
 ## Persistence boundary
 
-`Simulation.Core` exposes its kernel state (world seed, clock instant,
-entity ID allocator cursor, event sequence number) via `KernelSnapshotDto`.
-The headless runner's probe systems capture their own state separately
-via `ProbeSystemSnapshot` and store it in the snapshot's `ProbeSystems`
-dictionary, keyed by system ID. This keeps Core independent of specific
-gameplay domains while allowing external systems to persist their state.
+`Simulation.Persistence` captures the engine's kernel and domain state
+in `SimulationSnapshotDto`. The headless scenario registers its
+scheduled systems and command handlers when it reconstructs an engine.
+It uses the versioned economy section to select the Phase 4 schedule.
+The default probe runner uses `KernelSnapshotDto` with probe state keyed
+by system ID.
 See `PERSISTENCE_STRATEGY.md`.
 
 ## Dependency policy (external packages)

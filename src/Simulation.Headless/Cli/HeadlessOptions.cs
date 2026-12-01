@@ -24,6 +24,7 @@ public sealed class HeadlessOptions
     public bool Phase2 { get; init; }
 
     public bool Phase3 { get; init; }
+    public bool Phase4 { get; init; }
 
     public static HeadlessOptions Parse(string[] args)
     {
@@ -35,6 +36,7 @@ public sealed class HeadlessOptions
         bool verifySaveLoad = false;
         bool phase2 = false;
         bool phase3 = false;
+        bool phase4 = false;
 
         for (int i = 0; i < args.Length; i++)
         {
@@ -65,6 +67,10 @@ public sealed class HeadlessOptions
                 case "--phase3":
                     phase3 = true;
                     break;
+
+                case "--phase4":
+                    phase4 = true;
+                    break;
                 case "--help":
                 case "-h":
                     PrintUsage();
@@ -80,6 +86,11 @@ public sealed class HeadlessOptions
             throw new ArgumentException("--duration-days must not be negative.");
         }
 
+        if (phase4 && (phase2 || phase3))
+        {
+            throw new ArgumentException("--phase4 cannot be combined with another scenario.");
+        }
+
         return new HeadlessOptions
         {
             Seed = seed,
@@ -90,6 +101,7 @@ public sealed class HeadlessOptions
             VerifySaveLoad = verifySaveLoad,
             Phase2 = phase2,
             Phase3 = phase3,
+            Phase4 = phase4,
         };
     }
 
@@ -115,11 +127,13 @@ public sealed class HeadlessOptions
             Options:
               --seed <ulong>            World seed (default: 123456)
               --duration-days <int>     Days of simulated time to advance (default: 365)
-              --save <path>             Save a kernel snapshot to <path> after advancing
-              --load <path>             Load a kernel snapshot from <path> before advancing
+              --save <path>             Save after advancing (default mode, --phase3 or --phase4)
+              --load <path>             Load before advancing (default mode, --phase3 or --phase4)
               --verify-determinism      Run the same configuration twice and compare fingerprints
+              --verify-save-load        Compare uninterrupted execution with a save and resume
               --phase2                   Run Phase 2 scenario with population and basic needs
               --phase3                   Run Phase 3 scenario with companies, employment, and payroll
+              --phase4                   Run Phase 4 scenario with production and household purchases
               --help, -h                Show this message
             """);
     }

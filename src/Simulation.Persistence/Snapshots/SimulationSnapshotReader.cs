@@ -26,7 +26,7 @@ public static class SimulationSnapshotReader
         ArgumentNullException.ThrowIfNull(engine);
         ArgumentNullException.ThrowIfNull(snapshot);
 
-        ValidateFormatVersion(snapshot.FormatVersion);
+        ValidateFormatVersion(snapshot);
         ValidateKernelSnapshot(snapshot.Kernel);
 
         // 1. Global entity id uniqueness and allocator cursor validation
@@ -55,6 +55,7 @@ public static class SimulationSnapshotReader
 
         // 3. Cross-domain reconciliation and ownership validations
         ValidateCrossReferencesAndOwnership(snapshot);
+        var basicEconomy = ReadBasicEconomy(snapshot);
 
         // All validations passed! Now apply kernel and domain state.
         ApplyKernel(engine, snapshot.Kernel);
@@ -78,15 +79,47 @@ public static class SimulationSnapshotReader
         {
             ApplyEmployment(engine, snapshot.Employment);
         }
+
+        engine.State.BasicEconomy = basicEconomy;
     }
 
-    private static void ValidateFormatVersion(int formatVersion)
+    private static void ValidateFormatVersion(SimulationSnapshotDto snapshot)
     {
-        if (formatVersion != SimulationSnapshotWriter.CurrentFormatVersion)
+        if ((snapshot.FormatVersion == SimulationSnapshotWriter.PreviousFormatVersion && snapshot.BasicEconomy is null)
+            || (snapshot.FormatVersion == SimulationSnapshotWriter.CurrentFormatVersion && snapshot.BasicEconomy is not null))
         {
-            throw new SnapshotFormatException(
-                $"Cannot load snapshot format version {formatVersion}; " +
-                $"this build only supports format version {SimulationSnapshotWriter.CurrentFormatVersion}.");
+            return;
+        }
+
+        throw new SnapshotFormatException(
+            $"Snapshot format version {snapshot.FormatVersion} does not match its economy data. "
+            + "Expected version 6 without an economy section or version 7 with one.");
+    }
+
+    private static BasicEconomyState? ReadBasicEconomy(SimulationSnapshotDto snapshot)
+    {
+        if (snapshot.BasicEconomy is not { } economy)
+        {
+            return null;
+        }
+
+        if (snapshot.MoneyLedger is null || snapshot.Population is null
+            || snapshot.Companies is null || !snapshot.Companies.Companies.Any(company => company.CompanyId == economy.SellerId))
+        {
+            throw new SnapshotFormatException("The economy requires population, a ledger, and an existing seller.");
+        }
+
+        try
+        {
+            var currency = new CurrencyCode(snapshot.MoneyLedger.Currency);
+            return new BasicEconomyState(
+                new CompanyId(new EntityId(economy.SellerId)), economy.InitialInputs, economy.DailyProductionLimit,
+                new Money(economy.UnitPriceMinorUnits, currency), economy.UnitsProduced, economy.UnitsDemanded,
+                economy.UnitsSold, new Money(economy.RevenueMinorUnits, currency));
+        }
+        catch (ArgumentException ex)
+        {
+            throw new SnapshotFormatException("Invalid basic economy state.", ex);
         }
     }
 
@@ -792,16 +825,18 @@ public static class SimulationSnapshotReader
                         $"EmploymentContract {contract.EmploymentContractId} references non-existent company {contract.CompanyId}.");
                 }
 
-                if (!positionMap.TryGetValue(contract.JobPositionId, out var position))
+                if (positionMap.TryGetValue(contract.JobPositionId, out var position))
                 {
-                    throw new SnapshotFormatException(
-                        $"EmploymentContract {contract.EmploymentContractId} references non-existent job position {contract.JobPositionId}.");
+                    if (position.CompanyId != contract.CompanyId)
+                    {
+                        throw new SnapshotFormatException(
+                            $"EmploymentContract {contract.EmploymentContractId} company {contract.CompanyId} does not match position's owning company {position.CompanyId}.");
+                    }
                 }
-
-                if (position.CompanyId != contract.CompanyId)
+                else if (contract.EndDayIndex == -1)
                 {
                     throw new SnapshotFormatException(
-                        $"EmploymentContract {contract.EmploymentContractId} company {contract.CompanyId} does not match position's owning company {position.CompanyId}.");
+                        $"Active employment contract {contract.EmploymentContractId} references non-existent job position {contract.JobPositionId}.");
                 }
 
                 if (moneyLedger is not null && contract.Currency != moneyLedger.Currency)

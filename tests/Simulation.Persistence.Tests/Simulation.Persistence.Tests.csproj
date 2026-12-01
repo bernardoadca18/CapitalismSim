@@ -16,6 +16,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Simulation.Core\Simulation.Core.csproj" />
+    <ProjectReference Include="..\..\src\Simulation.Headless\Simulation.Headless.csproj" />
     <ProjectReference Include="..\..\src\Simulation.Persistence\Simulation.Persistence.csproj" />
   </ItemGroup>
 

@@ -11,19 +11,17 @@ try
 {
     HeadlessOptions options = HeadlessOptions.Parse(args);
 
-    // Phase selection takes precedence over verification flags
-    // so that --phase3 --verify-determinism runs Phase 3 verification
-    if (options.Phase3)
+    if (options.Phase3 || options.Phase4)
     {
         if (options.VerifyDeterminism)
         {
-            return RunPhase3VerifyDeterminism(options);
+            return RunDomainScenarioVerifyDeterminism(options);
         }
         if (options.VerifySaveLoad)
         {
-            return RunPhase3VerifySaveLoad(options);
+            return RunDomainScenarioVerifySaveLoad(options);
         }
-        return RunPhase3(options);
+        return RunDomainScenario(options);
     }
 
     if (options.Phase2)
@@ -173,10 +171,14 @@ static int RunPhase2(HeadlessOptions options)
     return 0;
 }
 
-static int RunPhase3(HeadlessOptions options)
+static Phase3Scenario CreateDomainScenario(HeadlessOptions options) => options.Phase4
+    ? Phase3Scenario.CreateWithBasicEconomy(options.Seed)
+    : Phase3Scenario.Create(options.Seed);
+
+static int RunDomainScenario(HeadlessOptions options)
 {
-    Console.WriteLine("=== Phase 3 Scenario ===");
-    Console.WriteLine($"Seed: {options.Seed}");
+    int phase = options.Phase4 ? 4 : 3;
+    Console.WriteLine($"=== Phase {phase} Scenario ===");
     Console.WriteLine($"Duration: {options.DurationDays} days");
 
     Phase3Scenario scenario;
@@ -185,15 +187,21 @@ static int RunPhase3(HeadlessOptions options)
         Console.WriteLine($"Loading snapshot from: {options.LoadPath}");
         var store = new JsonFileSimulationSnapshotStore();
         var snapshot = store.Load(options.LoadPath);
+        if (options.Phase4 != (snapshot.BasicEconomy is not null))
+        {
+            throw new SnapshotFormatException($"The snapshot does not match the selected Phase {phase} scenario.");
+        }
+
         scenario = Phase3Scenario.FromSnapshot(snapshot);
     }
     else
     {
-        scenario = Phase3Scenario.Create(options.Seed);
+        scenario = CreateDomainScenario(options);
     }
 
     var initialSummary = scenario.GetSummary();
 
+    Console.WriteLine($"Seed: {scenario.Engine.WorldSeed}");
     Console.WriteLine();
     Console.WriteLine("Initial state:");
     Console.WriteLine($"  Households: {initialSummary.TotalHouseholds}");
@@ -242,6 +250,18 @@ static int RunPhase3(HeadlessOptions options)
     Console.WriteLine($"  Total ledger balance: {summary.TotalLedgerBalance}");
     Console.WriteLine($"  External credits: {summary.TotalExternalCredits}");
     Console.WriteLine($"  External debits: {summary.TotalExternalDebits}");
+    if (scenario.Engine.State.BasicEconomy is { } economy)
+    {
+        Console.WriteLine($"  Remaining inputs: {economy.RemainingInputs}");
+        Console.WriteLine($"  Essential goods produced: {economy.UnitsProduced}");
+        Console.WriteLine($"  Essential goods demanded: {economy.UnitsDemanded}");
+        Console.WriteLine($"  Essential goods bought and consumed: {economy.UnitsSold}");
+        Console.WriteLine($"  Unsold stock: {economy.AvailableStock}");
+        Console.WriteLine($"  Unmet demand: {economy.UnmetDemand}");
+        Console.WriteLine($"  Unit price (minor units): {economy.UnitPrice.MinorUnits}");
+        Console.WriteLine($"  Sales revenue (minor units): {economy.Revenue.MinorUnits}");
+    }
+
     Console.WriteLine($"  Total wage arrears: {summary.TotalUnpaidWages}");
     Console.WriteLine($"  Contracts in arrears: {summary.ContractsInArrears}");
     Console.WriteLine($"  Supply accounting valid: {summary.SupplyAccountingValid}");
@@ -269,43 +289,46 @@ static int RunPhase3(HeadlessOptions options)
     return 0;
 }
 
-static int RunPhase3VerifyDeterminism(HeadlessOptions options)
+static int RunDomainScenarioVerifyDeterminism(HeadlessOptions options)
 {
-    Console.WriteLine("=== Phase 3 Determinism Check ===");
+    int phase = options.Phase4 ? 4 : 3;
+    Console.WriteLine($"=== Phase {phase} Determinism Check ===");
     Console.WriteLine($"Seed: {options.Seed}");
     Console.WriteLine($"Duration: {options.DurationDays} days");
     Console.WriteLine();
 
-    var scenarioA = Phase3Scenario.Create(options.Seed);
+    var scenarioA = CreateDomainScenario(options);
     scenarioA.AdvanceByDays(options.DurationDays);
     var summaryA = scenarioA.GetSummary();
 
-    var scenarioB = Phase3Scenario.Create(options.Seed);
+    var scenarioB = CreateDomainScenario(options);
     scenarioB.AdvanceByDays(options.DurationDays);
     var summaryB = scenarioB.GetSummary();
 
     Console.WriteLine($"Run A fingerprint: {summaryA.CanonicalFingerprint}");
     Console.WriteLine($"Run B fingerprint: {summaryB.CanonicalFingerprint}");
 
-    if (summaryA.CanonicalFingerprint == summaryB.CanonicalFingerprint)
+    if (summaryA.IntegrityValid && summaryB.IntegrityValid
+        && summaryA.CanonicalFingerprint == summaryB.CanonicalFingerprint)
     {
-        Console.WriteLine("Result: PASS (Phase 3 state matches)");
+        Console.WriteLine($"Result: PASS (Phase {phase} state matches)");
         return 0;
     }
 
-    Console.WriteLine("Result: FAIL (Phase 3 state differs)");
+    Console.WriteLine($"Result: FAIL (Phase {phase} state differs or is invalid)");
     return 1;
 }
 
-static int RunPhase3VerifySaveLoad(HeadlessOptions options)
+static int RunDomainScenarioVerifySaveLoad(HeadlessOptions options)
 {
-    Console.WriteLine("=== Phase 3 Save/Load Verification ===");
+    int phase = options.Phase4 ? 4 : 3;
+    Console.WriteLine($"=== Phase {phase} Save/Load Verification ===");
     Console.WriteLine($"Seed: {options.Seed}");
     Console.WriteLine($"Duration: {options.DurationDays} days");
     Console.WriteLine();
 
     // Run 1: Continuous run
-    var scenario1 = Phase3Scenario.Create(options.Seed);
+    var scenario1 = CreateDomainScenario(options);
     scenario1.AdvanceByDays(options.DurationDays);
     var summary1 = scenario1.GetSummary();
 
@@ -313,11 +336,11 @@ static int RunPhase3VerifySaveLoad(HeadlessOptions options)
     int firstHalf = options.DurationDays == 365 ? 173 : options.DurationDays / 2;
     int secondHalf = options.DurationDays - firstHalf;
 
-    var scenario2First = Phase3Scenario.Create(options.Seed);
+    var scenario2First = CreateDomainScenario(options);
     scenario2First.AdvanceByDays(firstHalf);
 
     var store = new JsonFileSimulationSnapshotStore();
-    var snapshotPath = Path.Combine(Path.GetTempPath(), $"verify-phase3-saveload-{Guid.NewGuid():N}.json");
+    var snapshotPath = Path.Combine(Path.GetTempPath(), $"verify-phase{phase}-saveload-{Guid.NewGuid():N}.json");
 
     try
     {
@@ -333,9 +356,10 @@ static int RunPhase3VerifySaveLoad(HeadlessOptions options)
         Console.WriteLine($"Continuous run fingerprint: {summary1.CanonicalFingerprint}");
         Console.WriteLine($"Split run (save/load) fp:   {summary2.CanonicalFingerprint}");
 
-        if (summary1.CanonicalFingerprint == summary2.CanonicalFingerprint)
+        if (summary1.IntegrityValid && summary2.IntegrityValid
+            && summary1.CanonicalFingerprint == summary2.CanonicalFingerprint)
         {
-            Console.WriteLine("Result: PASS (all Phase 3 state matches)");
+            Console.WriteLine($"Result: PASS (all Phase {phase} state matches)");
             return 0;
         }
 

@@ -21,7 +21,8 @@ public static class SimulationSnapshotWriter
     /// The snapshot schema version produced by this build.
     /// Increment when making breaking schema changes.
     /// </summary>
-    public const int CurrentFormatVersion = 6;
+    public const int CurrentFormatVersion = 7;
+    internal const int PreviousFormatVersion = 6;
 
     /// <summary>
     /// Captures the complete state of the simulation engine into a snapshot.
@@ -30,14 +31,26 @@ public static class SimulationSnapshotWriter
     {
         ArgumentNullException.ThrowIfNull(engine);
 
+        var economy = engine.State.BasicEconomy;
         return new SimulationSnapshotDto
         {
-            FormatVersion = CurrentFormatVersion,
+            FormatVersion = economy is null ? PreviousFormatVersion : CurrentFormatVersion,
             Kernel = CaptureKernel(engine),
             Population = CapturePopulation(engine.State.Population),
             MoneyLedger = CaptureMoneyLedger(engine.State.MoneyLedger),
             Companies = CaptureCompanies(engine.State.Companies),
             Employment = CaptureEmployment(engine.State.Employment),
+            BasicEconomy = economy is null ? null : new BasicEconomySnapshotDto
+            {
+                SellerId = economy.SellerId.EntityId.Value,
+                InitialInputs = economy.InitialInputs,
+                DailyProductionLimit = economy.DailyProductionLimit,
+                UnitPriceMinorUnits = economy.UnitPrice.MinorUnits,
+                UnitsProduced = economy.UnitsProduced,
+                UnitsDemanded = economy.UnitsDemanded,
+                UnitsSold = economy.UnitsSold,
+                RevenueMinorUnits = economy.Revenue.MinorUnits,
+            },
         };
     }
 

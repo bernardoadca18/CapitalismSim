@@ -30,7 +30,7 @@ invariants, `BasicNeedsProfile` and `HouseholdNeedsState` for consumption
 modeling, snapshot persistence for all Phase 2 state, Phase 2 benchmarks,
 and `--verify-save-load` for save/load verification.
 
-## Phase 3 — Companies and employment ✅ implemented in this delivery
+## Phase 3 — Companies and employment ✅ complete
 
 Company entities with `Company` and `JobPosition` types, `CompaniesState`
 managing companies and their positions with cross-domain validation,
@@ -39,16 +39,36 @@ tracking contracts and payroll with wage arrears support, `PayrollState`
 for tracking unpaid wages and missed pay periods, snapshot persistence
 for all Phase 3 state, and extended validation for cross-domain integrity.
 
-### Phase 3 Fingerprint (30-day simulation)
+Terminated contracts retain their historical position ID and outstanding
+wages after an unoccupied position is removed. The snapshot reader preserves
+that history and requires an existing position for each active contract.
 
-```
-seed: 123456
-fingerprint: 6f44a9dc15369e7e
-```
+### Phase 3 verification
 
-## Phase 4 — Production and consumption — FUTURE
+Run [`scripts/verify.sh`](../scripts/verify.sh) with Bash. The Release
+suite passed 309 tests (256 Core, 42 Persistence, 11 Headless). The
+script exercises the real Phase 3 scenario with seed `123456`.
 
-Not started.
+| Check | Simulated days | Result |
+|---|---:|---|
+| `--phase3 --verify-determinism` | 30 | Both runs produced `b987cd6bf6dd3705`. |
+| `--phase3` | 365 | Integrity and supply accounting passed. Both treasuries were exhausted and all 10 contracts recorded arrears. |
+| `--phase3 --verify-save-load` | 365 | Continuous and restored runs produced `aca9ec3e0c077d4f`; the snapshot was written on day 173. |
+
+## Phase 4 — Production and consumption ✅ complete
+
+One company produces an essential good from a finite input reserve.
+Households buy and consume the good using shared balances and member
+contributions. Sales transfer money to the company treasury, which funds
+payroll. The simulation tracks inventory, unmet demand, and bounded
+price adjustments. Version 7 snapshots persist the market and keep
+version 6 saves readable for earlier scenarios.
+
+The Release suite passed 318 tests. In the 365-day scenario with seed
+`123456`, the company sold 720 units, ran out of inputs, and ended with
+10 units of unmet demand and no wage arrears. Integrity and monetary
+supply accounting passed. Repeated runs and the run restored on day 173
+all produced `74f9c1f62e95163c`. [Verification script](../scripts/verify.sh)
 
 ## Phase 5 — Fundamental properties — FUTURE
 

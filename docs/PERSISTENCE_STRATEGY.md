@@ -1,36 +1,40 @@
 # Persistence Strategy
 
-## Now: kernel snapshot (Phase 1)
+## Current JSON snapshots
 
-`Simulation.Persistence` captures a `KernelSnapshotDto` from a running
-`SimulationEngine` and can restore it onto a freshly constructed engine
-with the same world seed. The schema is intentionally tiny — it captures
-exactly what the Phase 1 kernel owns:
+`SimulationSnapshotDto` is the typed format used by the Phase 3 and
+Phase 4 scenarios. Format version 6 contains the following sections:
 
-- `FormatVersion` — an explicit integer schema version.
-- `WorldSeed` — must match the target engine's seed to restore.
-- `CurrentInstantSeconds` — the logical clock's position.
-- `NextEntityId` — the entity id allocator's cursor.
-- `NextEventSequenceNumber` — the event bus's sequence counter.
-- `ProbeSystems` — snapshots of diagnostic probe systems (keyed by system id).
+- Kernel state with world seed, logical clock, next entity ID, and next
+  event sequence number.
+- Population and household needs, including individuals, households, and cohorts.
+- Monetary ledger with account owners, balances, currency, and supply counters.
+- Companies and job positions, including treasury accounts and compensation.
+- Employment contracts and payroll state, including due dates and arrears.
 
-The scheduler itself needs no snapshot entry: because
-`SimulationScheduler.RunDueOccurrences` computes due occurrences purely
-as a function of the previous and new clock instant plus each system's
-`SchedulingPolicy`, restoring the clock correctly is sufficient to resume
-scheduling exactly where it left off. This is a direct, tested
-consequence of the scheduler being deterministic and stateless between
-calls (see `docs/SIMULATION_MODEL.md`).
+Phase 4 writes version 7 with a required `BasicEconomy` section. It
+records the seller, input reserve, production limit, current unit price,
+and cumulative production, demand, sales, and revenue. Remaining inputs
+and unsold stock are derived from those quantities. The reader checks the
+seller and validates the prices, revenue and quantity bounds. Version 6
+saves still load with the systems and snapshot format of their scenario.
 
-Snapshots are serialized to JSON via `System.Text.Json`
-(`JsonFileKernelSnapshotStore`). An unrecognized `FormatVersion` or a
-structurally invalid file throws `SnapshotFormatException` — loading
-code never silently guesses at an unfamiliar format.
+The Phase 3 and Phase 4 CLI write and load their formats through
+`JsonFileSimulationSnapshotStore`. To resume, it reconstructs an engine
+with the snapshot seed and currency and registers the scenario's systems
+at the original cadences. The restored clock determines the next due
+occurrences. Restoring preserves entity IDs and the allocator cursor.
 
-**This JSON format is an initial, Phase 1-only choice.** It is legible
-and simple, which matters while bootstrapping and debugging the kernel.
-It is not a promise about the eventual shape of the finished game's save
-files.
+The reader validates the version, entity identities, account ownership,
+supply accounting, and relationships across domains. An active contract
+requires an existing position. A terminated contract can retain the ID of
+a removed position, and its wage arrears remain payable through the
+employee's account and the company's treasury.
+
+The default CLI mode uses `KernelSnapshotDto` through
+`JsonFileKernelSnapshotStore`. That format also carries diagnostic probe
+state keyed by system ID. Both stores use JSON via `System.Text.Json`.
+An unsupported version is rejected with `SnapshotFormatException`.
 
 ## Future: hybrid persistence (not implemented)
 
@@ -63,9 +67,7 @@ infrastructure the project brief asks us to avoid.
 
 ## Versioning discipline
 
-Any change to `KernelSnapshotDto`'s shape must increment
-`KernelSnapshotWriter.CurrentFormatVersion`, and `KernelSnapshotReader`
-must explicitly reject snapshots whose version it doesn't understand
-(never silently reinterpret an old or unknown format). The same
-discipline should apply to any future top-level section added to the
-persisted schema.
+Bump the affected version constant for breaking format changes.
+`KernelSnapshotWriter.CurrentFormatVersion` remains at 6 because the
+kernel format retains its shape. Keep the save/load equivalence tests
+passing whenever snapshot contracts change.

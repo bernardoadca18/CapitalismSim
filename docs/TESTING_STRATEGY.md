@@ -22,8 +22,9 @@
 - **Benchmark baselines** (`src/Simulation.Benchmarks`) — not
   correctness tests, but part of the overall quality bar; see
   `PERFORMANCE_BUDGET.md`.
-- **Future: long-running simulation tests, regression suites** — not
-  implemented in Phase 1; there is no economic domain yet to regress.
+- **Headless integration tests** — exercise the registered systems using
+  the real population, money, employment and payroll domains. The
+  one-year scenario checks wage arrears, supply accounting and integrity.
 
 ## The save/load equivalence test
 
@@ -43,9 +44,13 @@ A companion `[Theory]` runs the same shape of test across multiple seeds
 and durations, including a split that does not fall on a round number, to
 reduce the chance that the plain case happens to hide an off-by-one.
 
-This test intentionally does not depend on `Simulation.Headless`; it
-defines its own minimal scheduled system inline so that the persistence
-layer's contract is proven independently of the CLI.
+The kernel test uses a minimal inline scheduled system. For Phase 3,
+`Phase3SaveLoadTests` also exercises the actual scenario. It compares the
+allocator cursor and canonical fingerprint at restore, then checks
+fingerprint and domain outcomes after resuming. Splits cover days 29, 30
+and 31 around payroll, as well as day 173 of a 365-day run. Corrupt
+snapshots and historical contracts after position removal have specific
+regression coverage.
 
 ## Coverage by area
 
@@ -59,6 +64,10 @@ layer's contract is proven independently of the CLI.
 | Events | `Events/SimulationEventBusTests.cs` |
 | Engine | `Engine/SimulationEngineTests.cs` |
 | Persistence | `Snapshots/KernelSnapshotRoundTripTests.cs`, `Snapshots/SaveLoadEquivalenceTests.cs` |
+| Companies and payroll | `Companies/CompaniesStateTests.cs`, `Employment/EmploymentStateAndOperationsTests.cs`, `Employment/PayrollSystemTests.cs` |
+| Domain snapshots | `Snapshots/Phase2SaveLoadTests.cs`, `Snapshots/Phase3SaveLoadTests.cs`, `Snapshots/CorruptedSnapshotTests.cs` |
+| One-year simulation | `Scenarios/Phase3ScenarioTests.cs` |
+| Essential-goods market | `Scenarios/Phase4ScenarioTests.cs`, `Snapshots/Phase4SaveLoadTests.cs` |
 
 ## Known test vectors
 
@@ -76,16 +85,13 @@ depends on it, and must be treated as such (bump
 dotnet test -c Release
 ```
 
-## Environment note on this delivery
+## Local and CI verification
 
-The sandbox this repository was authored in restricts outbound network
-access to a fixed allow-list of hosts that does not include
-`api.nuget.org`. This means `xunit` and `BenchmarkDotNet` — both
-NuGet-only packages — could not be restored inside that sandbox, so
-`dotnet test` and the benchmark project could not be executed there.
-`Simulation.Core`, `Simulation.Persistence`, and `Simulation.Headless`
-have **no external NuGet dependencies** and were fully built and
-exercised (including manual determinism and save/load smoke tests via
-the headless CLI). Any environment with normal internet access (including
-the CI workflow in `.github/workflows/`) will restore and run the full
-test suite normally.
+Run `bash scripts/verify.sh` to restore, build, run the Release suite, and
+execute headless checks. CI executes the same script and publishes TRX
+results. The CLI checks Phase 3 integrity over 365 simulated days,
+determinism over 30 days, and equivalence through a JSON save/load after
+day 173 of a 365-day run. Phase 4 checks the same year with production
+and household purchases. Integration tests cover purchase accounting,
+insufficient cash, stock contention, wage-funded purchases, and restores
+across payday and input exhaustion.

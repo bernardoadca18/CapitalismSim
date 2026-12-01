@@ -13,7 +13,7 @@ using CapitalismSim.Simulation.Persistence.Snapshots;
 namespace CapitalismSim.Simulation.Headless.Scenarios;
 
 /// <summary>
-/// Phase 3 demonstration scenario: companies, employment, and payroll.
+/// Headless demonstration of companies, employment, payroll, and the optional basic economy.
 /// Builds on Phase 2 (population with basic needs) and adds:
 /// - Companies with treasury accounts
 /// - Job positions with compensation
@@ -39,7 +39,19 @@ public sealed class Phase3Scenario
         int companyCount = 2,
         int positionsPerCompany = 5,
         int householdCount = 10,
-        int personsPerHousehold = 4)
+        int personsPerHousehold = 4) =>
+        CreateScenario(seed, companyCount, positionsPerCompany, householdCount, personsPerHousehold, null);
+
+    public static Phase3Scenario CreateWithBasicEconomy(ulong seed, long initialInputs = 720, int dailyProductionLimit = 2) =>
+        CreateScenario(seed, 1, 2, 2, 1, (initialInputs, dailyProductionLimit));
+
+    private static Phase3Scenario CreateScenario(
+        ulong seed,
+        int companyCount,
+        int positionsPerCompany,
+        int householdCount,
+        int personsPerHousehold,
+        (long InitialInputs, int DailyProductionLimit)? economySettings)
     {
         var currency = CurrencyCode.USD;
         var engine = new SimulationEngine(new SimulationEngineOptions
@@ -49,19 +61,33 @@ public sealed class Phase3Scenario
             Currency = currency,
         });
 
-        // Register systems
-        var needsSystem = new HouseholdNeedsSystem(currency);
-        engine.Scheduler.Register(needsSystem, new SchedulingPolicy(
-            SimulationInstant.Epoch,
-            SimulationDuration.FromDays(1))); // Daily
-
-        var payrollSystem = new PayrollSystem();
-        engine.Scheduler.Register(payrollSystem, new SchedulingPolicy(
-            SimulationInstant.Epoch,
-            SimulationDuration.FromDays(1))); // Daily
-
-        // Populate the simulation
         PopulateSimulation(engine, companyCount, positionsPerCompany, householdCount, personsPerHousehold, currency);
+        if (economySettings is { } settings)
+        {
+            var seller = engine.State.Companies.GetAllCompanyIds().Single();
+            engine.State.EnableBasicEconomy(seller, settings.InitialInputs, settings.DailyProductionLimit);
+        }
+
+        return RegisterSystems(engine, currency);
+    }
+
+    private static Phase3Scenario RegisterSystems(SimulationEngine engine, CurrencyCode currency)
+    {
+        var daily = new SchedulingPolicy(SimulationInstant.Epoch, SimulationDuration.FromDays(1));
+        var needsSystem = new HouseholdNeedsSystem(currency);
+        var payrollSystem = new PayrollSystem();
+        if (engine.State.BasicEconomy is not null)
+        {
+            // Workers are paid before the day's production and household purchases.
+            engine.Scheduler.Register(payrollSystem, daily);
+            engine.Scheduler.Register(new BasicProductionSystem(), daily);
+            engine.Scheduler.Register(needsSystem, daily);
+        }
+        else
+        {
+            engine.Scheduler.Register(needsSystem, daily);
+            engine.Scheduler.Register(payrollSystem, daily);
+        }
 
         return new Phase3Scenario
         {
@@ -209,18 +235,6 @@ public sealed class Phase3Scenario
             Currency = currency,
         });
 
-        // Register systems (required before applying snapshot so they're scheduled correctly)
-        var needsSystem = new HouseholdNeedsSystem(currency);
-        engine.Scheduler.Register(needsSystem, new SchedulingPolicy(
-            SimulationInstant.Epoch,
-            SimulationDuration.FromDays(1)));
-
-        var payrollSystem = new PayrollSystem();
-        engine.Scheduler.Register(payrollSystem, new SchedulingPolicy(
-            SimulationInstant.Epoch,
-            SimulationDuration.FromDays(1)));
-
-        // Apply snapshot state
         SimulationSnapshotReader.Apply(engine, snapshot);
 
         // Register command handlers on the restored engine
@@ -232,13 +246,7 @@ public sealed class Phase3Scenario
             engine.EntityIds);
         engine.Commands.RegisterHandler(hireHandler);
 
-        return new Phase3Scenario
-        {
-            Engine = engine,
-            NeedsSystem = needsSystem,
-            PayrollSystem = payrollSystem,
-            Currency = currency,
-        };
+        return RegisterSystems(engine, currency);
     }
 
     /// <summary>
