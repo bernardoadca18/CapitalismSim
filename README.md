@@ -6,14 +6,14 @@ repository, not a final product title.
 
 ## Project scope
 
-The project currently runs as a **headless socioeconomic simulation**.
+The project runs as a headless socioeconomic simulation and as a playable
+first-person prototype in Godot .NET.
 The long-term vision (see [`docs/VISION.md`](docs/VISION.md)) is a
 single-player game where careers, companies, banking, real estate, and
 markets all affect each other through one shared, deterministic
-simulation. A future Godot .NET frontend will visualize that simulation —
-it does not exist yet, and nothing in this repository depends on it.
+simulation.
 
-## Current state through Phase 8
+## Current state through Phase 15
 
 See [`docs/ROADMAP.md`](docs/ROADMAP.md) for the completed milestones:
 
@@ -40,8 +40,27 @@ See [`docs/ROADMAP.md`](docs/ROADMAP.md) for the completed milestones:
 - **Phase 8 — Headless consolidation**: integrated workloads for
   economic shocks, population scale, and repeated employment turnover.
 
-**Godot is not integrated.** It will not be until Phase 9. See
-[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+- **Phase 9 — Godot integration**: an interactive screen that loads
+  a headless snapshot, advances the economy, dispatches an employment
+  command and saves a copy. See [Godot setup](docs/GODOT.md).
+- **Phase 10 — First gameplay loop**: walk to a job board, complete a
+  shift, collect payroll, and spend or save the wage. Purchases use the
+  simulated stock and supply the household. See [Play the first shift](docs/GODOT.md#play-the-first-shift).
+- **Phase 11 — Vehicles and driving**: drive the test car to work, park,
+  and walk to the warehouse counter. The current district is a temporary
+  test map. See the [procedural map plan](docs/ROADMAP.md#dedicated-pass--realistic-procedural-map).
+- **Phase 12 — Playable professions**: take a shift as a warehouse
+  operator or courier. Produce a batch, deliver it by car, and see it
+  enter the same market where households shop. See [controls](docs/GODOT.md#play-the-first-shift).
+- **Phase 13 — Player businesses**: fund a studio with wages, hire for a
+  game or comic, sell a release, pay royalties, and buy a studio with
+  comic adaptation rights. See [studio controls](docs/GODOT.md#run-a-studio).
+- **Phase 14 — Construction**: buy a lot, hire a crew, and build a home
+  or shop using the supplier's materials. Rent, renovate or sell the
+  finished building. See [construction controls](docs/GODOT.md#run-a-construction-company).
+- **Phase 15 — Financial markets**: buy and sell the supplier's shares,
+  trade senior and junior mortgage-backed units, and buy junior CDS
+  protection. See [brokerage controls](docs/GODOT.md#use-the-brokerage).
 
 ## Repository structure
 
@@ -54,7 +73,8 @@ CapitalismSim/
 │   ├── Simulation.Core/         Pure C# simulation kernel and economic domains
 │   ├── Simulation.Persistence/  Versioned JSON snapshots
 │   ├── Simulation.Headless/     CLI runner, no engine required
-│   └── Simulation.Benchmarks/   BenchmarkDotNet baselines
+│   ├── Simulation.Benchmarks/   BenchmarkDotNet baselines
+│   └── Game.Godot/              Playable Godot .NET project and economic inspector
 ├── tests/
 │   ├── Simulation.Core.Tests/
 │   ├── Simulation.Persistence.Tests/
@@ -160,11 +180,11 @@ JSON save/load equivalence. CI runs the same script with a TRX test logger.
 | [PERFORMANCE_BUDGET.md](docs/PERFORMANCE_BUDGET.md) | Benchmarking approach |
 | [TESTING_STRATEGY.md](docs/TESTING_STRATEGY.md) | Test categories and coverage |
 | [PERSISTENCE_STRATEGY.md](docs/PERSISTENCE_STRATEGY.md) | Save format now and later |
-| [ROADMAP.md](docs/ROADMAP.md) | Phases 0–9 |
+| [ROADMAP.md](docs/ROADMAP.md) | Completed and planned phases |
 | [AI_DEVELOPMENT_WORKFLOW.md](docs/AI_DEVELOPMENT_WORKFLOW.md) | How AI agents should work on this repo |
 | [adr/](docs/adr/) | Architecture Decision Records |
 
 ## Roadmap (summary)
 
-Phases 0–8 are complete. Phase 9 is the first Godot integration. See
+Phases 0–15 have playable or headless milestones. See
 [`docs/ROADMAP.md`](docs/ROADMAP.md) for details.

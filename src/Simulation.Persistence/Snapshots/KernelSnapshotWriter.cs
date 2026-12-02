@@ -27,7 +27,8 @@ public static class KernelSnapshotWriter
     {
         ArgumentNullException.ThrowIfNull(engine);
         if (engine.State.BasicEconomy is not null || engine.State.Properties.Count > 0
-            || engine.State.RealEstateMarket is not null || engine.State.Banking is not null)
+            || engine.State.RealEstateMarket is not null || engine.State.Banking is not null || engine.State.Provisions is not null
+            || engine.State.Professions is not null || engine.State.Media is not null)
         {
             throw new InvalidOperationException("Use the simulation snapshot writer for worlds with economy, property, or banking state.");
         }

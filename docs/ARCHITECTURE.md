@@ -5,6 +5,7 @@
 ```text
 Simulation.Persistence      → Simulation.Core
 Simulation.Headless         → Simulation.Core, Simulation.Persistence
+Game.Godot                  → Simulation.Core, Simulation.Persistence
 Simulation.Benchmarks       → Simulation.Core, Simulation.Persistence
 Simulation.Core.Tests       → Simulation.Core
 Simulation.Persistence.Tests → Simulation.Core, Simulation.Persistence, Simulation.Headless
@@ -39,29 +40,20 @@ convention alone — see each project file for the authoritative statement.
 ## Core isolation
 
 `Simulation.Core` must never reference `Simulation.Persistence`,
-`Simulation.Headless`, `Simulation.Benchmarks`, or (in the future)
+`Simulation.Headless`, `Simulation.Benchmarks`, or
 `Game.Godot`. It also must never reference the filesystem, console,
 network, or any UI framework. This is what keeps the simulation testable
 in complete isolation and portable to whatever frontend eventually
 consumes it.
 
-## No Godot until Phase 9
+## Godot frontend boundary
 
-The eventual dependency direction will be:
-
-```text
-Game.Godot
-     │
-     ▼
-Simulation.Core (+ Simulation.Persistence)
-```
-
-**Never the reverse.** Until Phase 9, no project in this repository
-references Godot, defines a `Node`, uses Godot math types (`Vector2`,
-`Vector3`, `Transform`, etc.), or contains anything resembling a
-`GodotSimulationManager`/`GameEngineBridge` adapter. The simulation is a
-plain .NET library that a future engine will consume, not the other way
-around.
+`Game.Godot` owns the editor project, scenes, UI, and file dialogs. It
+consumes the existing simulation and persistence projects. Both hosts
+register the same daily systems and employment commands through
+`EconomicRuntime`. The gameplay screen advances logical time only in
+response to user actions. The headless solution and its CI verification
+build independently of the Godot SDK.
 
 ## Deterministic simulation
 
@@ -132,7 +124,7 @@ single-player, single-process application. See
 ## Architecture invariants (do not violate without an ADR)
 
 1. `Simulation.Core` has zero internal project dependencies.
-2. Nothing in this repository references Godot before Phase 9.
+2. Godot types and packages belong to `Game.Godot`.
 3. The kernel is single-threaded; no locks, no `Task.Run`, no
    `Parallel.*`, no background threads in `Simulation.Core`.
 4. All simulation-relevant randomness flows through

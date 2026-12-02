@@ -23,7 +23,7 @@ namespace CapitalismSim.Simulation.Persistence.Snapshots;
 /// </remarks>
 public sealed record SimulationSnapshotDto
 {
-    /// <summary>Formats 6 through 10 distinguish the base domains, basic economy, properties, real estate, and banking.</summary>
+    /// <summary>Formats 6 through 11 distinguish enabled domain sections.</summary>
     public required int FormatVersion { get; init; }
 
     /// <summary>The kernel state (world seed, clock, entity allocator, event bus).</summary>
@@ -53,7 +53,26 @@ public sealed record SimulationSnapshotDto
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public BankingSnapshotDto? Banking { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<ProvisionBalanceSnapshotDto>? Provisions { get; init; }
+    public ProfessionWorkSnapshotDto? Professions { get; init; }
+    public MediaBusinessSnapshotDto? Media { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ConstructionSnapshotDto? Construction { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public SecuritiesSnapshotDto? Securities { get; init; }
 }
+
+public sealed record ProfessionWorkSnapshotDto(
+    long WorkerId, long WarehousePositionId, long CourierPositionId, long UnitsAwaitingDelivery, WorkProgressSnapshotDto? Progress);
+
+public sealed record WorkProgressSnapshotDto(long ContractId, int Stage, int CargoUnits);
+
+public sealed record ProvisionBalanceSnapshotDto(
+    [property: JsonRequired] long HouseholdId,
+    [property: JsonRequired] long Purchased,
+    [property: JsonRequired] long Consumed);
 
 public sealed record ResidentialPropertySnapshotDto
 {
@@ -61,6 +80,10 @@ public sealed record ResidentialPropertySnapshotDto
     public required string Name { get; init; }
     public required long OwnerId { get; init; }
     public required long OccupantHouseholdId { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int Use { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int Improvements { get; init; }
 }
 
 public sealed record BasicEconomySnapshotDto

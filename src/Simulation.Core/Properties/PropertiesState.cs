@@ -5,7 +5,13 @@ using CapitalismSim.Simulation.Core.Population;
 namespace CapitalismSim.Simulation.Core.Properties;
 
 /// <summary>A residential unit with a person or company as owner and an optional resident household.</summary>
-public sealed record ResidentialProperty(PropertyId Id, string Name, EntityId OwnerId, HouseholdId OccupantId);
+public enum PropertyUse { Residential, VacantLot, Commercial }
+
+public sealed record ResidentialProperty(PropertyId Id, string Name, EntityId OwnerId, HouseholdId OccupantId)
+{
+    public PropertyUse Use { get; init; }
+    public int Improvements { get; init; }
+}
 
 /// <summary>Tracks residential units and the current residence of each housed household.</summary>
 public sealed class PropertiesState
@@ -14,8 +20,11 @@ public sealed class PropertiesState
     private readonly Dictionary<HouseholdId, PropertyId> _residences = new();
     private readonly HashSet<PropertyId> _marketReservations = new();
     private readonly HashSet<PropertyId> _pledgedProperties = new();
+    private readonly HashSet<PropertyId> _constructionReservations = new();
+    private int _nonResidentialCount;
 
     public int Count => _properties.Count;
+    public int ResidentialCount => Count - _nonResidentialCount;
     public int OccupiedCount => _residences.Count;
 
     public IEnumerable<ResidentialProperty> GetAllProperties() => _properties.Values;
@@ -30,14 +39,21 @@ public sealed class PropertiesState
         string name,
         EntityId ownerId,
         PopulationState population,
-        CompaniesState companies)
+        CompaniesState companies) => Register(allocator, name, ownerId, population, companies, PropertyUse.Residential);
+
+    public PropertyId Register(
+        EntityIdAllocator allocator, string name, EntityId ownerId, PopulationState population, CompaniesState companies, PropertyUse use)
     {
         ArgumentNullException.ThrowIfNull(allocator);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         RequireOwner(ownerId, population, companies);
+        if (!Enum.IsDefined(use))
+        {
+            throw new ArgumentOutOfRangeException(nameof(use));
+        }
 
         var propertyId = new PropertyId(allocator.Allocate());
-        _properties.Add(propertyId, new ResidentialProperty(propertyId, name, ownerId, HouseholdId.None));
+        Restore(new ResidentialProperty(propertyId, name, ownerId, HouseholdId.None) { Use = use });
         return propertyId;
     }
 
@@ -66,6 +82,11 @@ public sealed class PropertiesState
     {
         ArgumentNullException.ThrowIfNull(population);
         var property = RequireProperty(propertyId);
+        if (property.Use != PropertyUse.Residential)
+        {
+            throw new InvalidOperationException("Somente imóveis residenciais podem receber moradores.");
+        }
+
         if (!population.HouseholdExists(householdId))
         {
             throw new InvalidOperationException($"Household {householdId} does not exist.");
@@ -116,6 +137,7 @@ public sealed class PropertiesState
 
     internal void ReserveForMarket(PropertyId propertyId)
     {
+        RequireOutsideConstruction(propertyId);
         if (!_marketReservations.Add(propertyId))
         {
             throw new InvalidOperationException($"Property {propertyId.EntityId.Value} is already reserved by the market.");
@@ -123,6 +145,32 @@ public sealed class PropertiesState
     }
 
     internal void ReleaseMarketReservation(PropertyId propertyId) => _marketReservations.Remove(propertyId);
+
+    internal void ReserveForConstruction(PropertyId id)
+    {
+        var property = RequireProperty(id);
+        RequireUnreserved(id);
+        RequireUnpledged(id);
+        if (!property.OccupantId.IsNone)
+        {
+            throw new InvalidOperationException("A obra precisa de um imóvel desocupado.");
+        }
+
+        _constructionReservations.Add(id);
+    }
+
+    internal void CompleteConstruction(PropertyId id, PropertyUse use)
+    {
+        var property = RequireProperty(id);
+        _properties[id] = property with { Use = use, Improvements = checked(property.Improvements + 1) };
+        if (property.Use != PropertyUse.Residential && use == PropertyUse.Residential)
+        {
+            _nonResidentialCount--;
+        }
+        ReleaseConstruction(id);
+    }
+
+    internal void ReleaseConstruction(PropertyId id) => _constructionReservations.Remove(id);
 
     internal void CompleteSale(ResidentialProperty property, EntityId buyerId)
     {
@@ -170,6 +218,7 @@ public sealed class PropertiesState
 
         copy._marketReservations.UnionWith(_marketReservations);
         copy._pledgedProperties.UnionWith(_pledgedProperties);
+        copy._constructionReservations.UnionWith(_constructionReservations);
 
         return copy;
     }
@@ -177,6 +226,10 @@ public sealed class PropertiesState
     internal void Restore(ResidentialProperty property)
     {
         _properties.Add(property.Id, property);
+        if (property.Use != PropertyUse.Residential)
+        {
+            _nonResidentialCount++;
+        }
         if (!property.OccupantId.IsNone)
         {
             _residences.Add(property.OccupantId, property.Id);
@@ -188,9 +241,18 @@ public sealed class PropertiesState
 
     private void RequireUnreserved(PropertyId id)
     {
+        RequireOutsideConstruction(id);
         if (_marketReservations.Contains(id))
         {
             throw new InvalidOperationException($"Property {id.EntityId.Value} is controlled by a listing or active lease.");
+        }
+    }
+
+    private void RequireOutsideConstruction(PropertyId id)
+    {
+        if (_constructionReservations.Contains(id))
+        {
+            throw new InvalidOperationException("O imóvel está reservado para uma obra.");
         }
     }
 

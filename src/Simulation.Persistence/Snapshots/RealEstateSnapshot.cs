@@ -92,7 +92,8 @@ internal static class RealEstateSnapshot
             }
 
             var property = GetProperty(properties, entry.PropertyId);
-            if (!property.OccupantId.IsNone || !owners.Contains(property.OwnerId.Value) || !reserved.Add(property.Id))
+            if (!property.OccupantId.IsNone || !owners.Contains(property.OwnerId.Value) || !reserved.Add(property.Id)
+                || (entry.Periods > 0 && property.Use != PropertyUse.Residential))
             {
                 throw new SnapshotFormatException($"Property {entry.PropertyId} cannot have this listing.");
             }
@@ -106,7 +107,7 @@ internal static class RealEstateSnapshot
         foreach (var entry in data.Leases)
         {
             var property = GetProperty(properties, entry.PropertyId);
-            if (!tenants.Contains(entry.TenantHouseholdId) || !owners.Contains(entry.LandlordId)
+            if (property.Use != PropertyUse.Residential || !tenants.Contains(entry.TenantHouseholdId) || !owners.Contains(entry.LandlordId)
                 || !ValidRent(entry.RentMinorUnits, entry.IntervalDays, entry.Periods)
                 || entry.StartDay < 0 || entry.StartDay > day
                 || (long)entry.IntervalDays * entry.Periods > long.MaxValue / secondsPerDay - entry.StartDay)

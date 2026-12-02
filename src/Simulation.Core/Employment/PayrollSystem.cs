@@ -83,7 +83,23 @@ public sealed class PayrollSystem : ISimulationSystem
             {
                 if (payroll.NextPayDayIndex == currentDayIndex)
                 {
+                    var work = state.Professions;
+                    bool taskRequired = work?.IsPlayableShift(contract) == true;
+                    if (taskRequired)
+                    {
+                        var progress = work!.GetProgress(employment);
+                        if (progress?.ContractId != contract.Id || progress.Stage != WorkStage.ReadyForPayroll)
+                        {
+                            payroll.AdvanceNextPayDay(contract.PayIntervalDays);
+                            continue;
+                        }
+                    }
+
                     ProcessActivePayroll(contract, payroll, companies, population, ledger);
+                    if (taskRequired)
+                    {
+                        employment.TerminateContract(contract.Id, currentDayIndex);
+                    }
                 }
             }
             else

@@ -1,6 +1,8 @@
 using System.Diagnostics;
+using CapitalismSim.Simulation.Core.Companies;
 using CapitalismSim.Simulation.Core.Economics;
 using CapitalismSim.Simulation.Core.Engine;
+using CapitalismSim.Simulation.Core.Properties;
 using CapitalismSim.Simulation.Core.Time;
 using CapitalismSim.Simulation.Headless.Cli;
 using CapitalismSim.Simulation.Headless.Diagnostics;
@@ -16,7 +18,8 @@ try
         return Phase8Runner.Run(options);
     }
 
-    if (options.Phase3 || options.Phase4 || options.Phase5 || options.Phase6 || options.Phase7)
+    if (options.Phase3 || options.Phase4 || options.Phase5 || options.Phase6 || options.Phase7 || options.Phase10
+        || options.Phase12 || options.Phase13 || options.Phase14 || options.Phase15)
     {
         if (options.VerifyDeterminism)
         {
@@ -178,6 +181,11 @@ static int RunPhase2(HeadlessOptions options)
 
 static int GetDomainPhase(HeadlessOptions options) => options switch
 {
+    { Phase15: true } => 15,
+    { Phase14: true } => 14,
+    { Phase13: true } => 13,
+    { Phase12: true } => 12,
+    { Phase10: true } => 10,
     { Phase7: true } => 7,
     { Phase6: true } => 6,
     { Phase5: true } => 5,
@@ -187,6 +195,11 @@ static int GetDomainPhase(HeadlessOptions options) => options switch
 
 static Phase3Scenario CreateDomainScenario(HeadlessOptions options) => GetDomainPhase(options) switch
 {
+    15 => Phase3Scenario.CreateWithMarkets(options.Seed),
+    14 => Phase3Scenario.CreateWithConstruction(options.Seed),
+    13 => Phase3Scenario.CreateWithStudio(options.Seed),
+    12 => Phase3Scenario.CreateWithProfessions(options.Seed),
+    10 => Phase3Scenario.CreateFirstShift(options.Seed),
     7 => Phase3Scenario.CreateWithBanking(options.Seed),
     6 => Phase3Scenario.CreateWithRealEstateMarket(options.Seed),
     5 => Phase3Scenario.CreateWithProperties(options.Seed),
@@ -208,6 +221,11 @@ static int RunDomainScenario(HeadlessOptions options)
         var snapshot = store.Load(options.LoadPath);
         int snapshotPhase = snapshot switch
         {
+            { Securities: not null } => 15,
+            { FormatVersion: 14 } => 14,
+            { Media: not null } => 13,
+            { Professions: not null } => 12,
+            { Provisions: not null } => 10,
             { Banking: not null } => 7,
             { RealEstateMarket: not null } => 6,
             { Properties: not null } => 5,
@@ -282,8 +300,13 @@ static int RunDomainScenario(HeadlessOptions options)
         Console.WriteLine($"  Remaining inputs: {economy.RemainingInputs}");
         Console.WriteLine($"  Essential goods produced: {economy.UnitsProduced}");
         Console.WriteLine($"  Essential goods demanded: {economy.UnitsDemanded}");
-        Console.WriteLine($"  Essential goods bought and consumed: {economy.UnitsSold}");
+        Console.WriteLine($"  Essential goods sold: {economy.UnitsSold}");
         Console.WriteLine($"  Unsold stock: {economy.AvailableStock}");
+        if (scenario.Engine.State.Professions is { } work)
+        {
+            int cargo = work.GetProgress(scenario.Engine.State.Employment)?.CargoUnits ?? 0;
+            Console.WriteLine($"  Warehouse stock: {economy.UnitsAwaitingDelivery - cargo}, in transit: {cargo}");
+        }
         Console.WriteLine($"  Unmet demand: {economy.UnmetDemand}");
         Console.WriteLine($"  Unit price (minor units): {economy.UnitPrice.MinorUnits}");
         Console.WriteLine($"  Sales revenue (minor units): {economy.Revenue.MinorUnits}");
@@ -322,6 +345,49 @@ static int RunDomainScenario(HeadlessOptions options)
         {
             string kind = loan.CollateralId.IsNone ? "Loan" : $"Mortgage on property #{loan.CollateralId.EntityId.Value}";
             Console.WriteLine($"    {kind} #{loan.Id.Value}: principal {loan.Principal.MinorUnits}, interest {loan.TotalInterest.MinorUnits}, paid {loan.Paid.MinorUnits}, arrears {loan.Arrears.MinorUnits}, remaining {loan.RemainingBalance.MinorUnits} (minor units)");
+        }
+    }
+
+    if (scenario.Engine.State.Provisions is { } provisions)
+    {
+        foreach (var balance in provisions.GetBalances().OrderBy(balance => balance.HouseholdId.EntityId.Value))
+        {
+            Console.WriteLine($"  Provisions for household #{balance.HouseholdId.EntityId.Value}: {balance.Available} available, {balance.Consumed} consumed");
+        }
+    }
+
+    if (scenario.Engine.State.Media is { } media)
+    {
+        foreach (var project in media.Projects)
+        {
+            Console.WriteLine($"  Studio project: {project.Title} ({project.Format}, {project.Status}), paid days: {project.PaidDays}");
+        }
+
+        var released = media.Projects.Where(project => project.Status == MediaProjectStatus.Released).ToArray();
+        Console.WriteLine($"  Studio releases: {released.Length}, royalties: {released.Sum(MediaBusiness.RoyaltyFor)}");
+        Console.WriteLine($"  Studio owns comic adaptation rights: {media.OwnsAdaptationRights(MediaFormat.Comic)}");
+    }
+
+    if (scenario.Engine.State.Construction is { } construction)
+    {
+        var first = properties.GetProperty(construction.FirstLotId)!;
+        var second = properties.GetProperty(construction.SecondLotId)!;
+        Console.WriteLine($"  Construction lot A: {first.Use}, improvements: {first.Improvements}");
+        Console.WriteLine($"  Construction lot B: {second.Use}, improvements: {second.Improvements}");
+        Console.WriteLine($"  Construction materials used: {construction.MaterialsUsed}, supplier depot: {construction.HasDepot(properties)}");
+        if (construction.Site is { } site)
+        {
+            Console.WriteLine($"  Active site: {site.Plan}, progress: {site.Progress}/{ConstructionState.TermsFor(site.Plan).Days}");
+        }
+    }
+
+    if (scenario.Engine.State.Securities is { } securities)
+    {
+        Console.WriteLine($"  Portfolio: shares {securities.Shares}, senior {securities.SeniorUnits}, junior {securities.JuniorUnits}");
+        Console.WriteLine($"  Pool face: {securities.TotalFace}, maturity day: {securities.MaturityDay}");
+        if (securities.Settlement is { } settlement)
+        {
+            Console.WriteLine($"  Pool settlement: senior {settlement.SeniorPaid}, junior {settlement.JuniorPaid}, investor {settlement.InvestorPaid}, protection {settlement.ProtectionPaid}");
         }
     }
 

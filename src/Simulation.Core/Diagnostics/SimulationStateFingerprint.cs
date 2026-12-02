@@ -203,6 +203,12 @@ public static class SimulationStateFingerprint
                 builder.Add(property.Name);
                 builder.Add(property.OwnerId.Value);
                 builder.Add(property.OccupantId.EntityId.Value);
+                if (property.Use != 0 || property.Improvements != 0)
+                {
+                    builder.Add("property-use");
+                    builder.Add((int)property.Use);
+                    builder.Add(property.Improvements);
+                }
             }
         }
 
@@ -265,6 +271,108 @@ public static class SimulationStateFingerprint
                 builder.Add(loan.StartDay);
                 builder.Add(loan.BilledInstallments);
                 builder.Add(loan.Paid.MinorUnits);
+            }
+        }
+
+        if (state.Provisions is { } provisions)
+        {
+            builder.Add("household-provisions");
+            var balances = provisions.GetBalances().OrderBy(balance => balance.HouseholdId.EntityId.Value).ToArray();
+            builder.Add(balances.Length);
+            foreach (var balance in balances)
+            {
+                builder.Add(balance.HouseholdId.EntityId.Value);
+                builder.Add(balance.Purchased);
+                builder.Add(balance.Consumed);
+            }
+        }
+
+        if (state.Professions is { } work)
+        {
+            builder.Add("playable-professions");
+            builder.Add(work.WorkerId.EntityId.Value);
+            builder.Add(work.WarehouseId.EntityId.Value);
+            builder.Add(work.CourierId.EntityId.Value);
+            builder.Add(state.BasicEconomy!.UnitsAwaitingDelivery);
+            var progress = work.GetProgress(state.Employment);
+            builder.Add(progress?.ContractId.EntityId.Value ?? 0);
+            builder.Add((int?)progress?.Stage ?? 0);
+            builder.Add(progress?.CargoUnits ?? 0);
+        }
+
+        if (state.Media is { } media)
+        {
+            builder.Add("media-business");
+            builder.Add(media.OwnerId.EntityId.Value);
+            builder.Add(media.DeveloperId.EntityId.Value);
+            builder.Add(media.IllustratorId.EntityId.Value);
+            builder.Add(media.DistributorId.EntityId.Value);
+            builder.Add(media.LicensorId.EntityId.Value);
+            builder.Add(media.AcquisitionTargetId.EntityId.Value);
+            builder.Add(media.AcquiredOnDay ?? -1);
+            builder.Add(media.StudioId.EntityId.Value);
+            builder.Add(media.GamePositionId.EntityId.Value);
+            builder.Add(media.ComicPositionId.EntityId.Value);
+            builder.Add(media.Projects.Count);
+            foreach (var project in media.Projects)
+            {
+                builder.Add(project.ContractId.EntityId.Value);
+                builder.Add(project.Title);
+                builder.Add((int)project.Format);
+                builder.Add(project.StartDay);
+                builder.Add(project.LicenseExpiryDay ?? -1);
+                builder.Add(project.UsesOwnedRights ? 1 : 0);
+                builder.Add(project.PaidDays);
+                builder.Add((int)project.Status);
+                builder.Add(project.ClosedDay ?? -1);
+            }
+        }
+
+        if (state.Construction is { } construction)
+        {
+            builder.Add("construction");
+            builder.Add(construction.OwnerId.EntityId.Value);
+            builder.Add(construction.BuilderId.EntityId.Value);
+            builder.Add(construction.SupplierId.EntityId.Value);
+            builder.Add(construction.HouseBuyerId.EntityId.Value);
+            builder.Add(construction.FirstLotId.EntityId.Value);
+            builder.Add(construction.SecondLotId.EntityId.Value);
+            builder.Add(construction.CompanyId.EntityId.Value);
+            builder.Add(construction.BuilderPositionId.EntityId.Value);
+            builder.Add(construction.SupplierStock);
+            builder.Add(construction.SupplierReserve);
+            builder.Add(construction.Materials);
+            if (construction.Site is { } site)
+            {
+                builder.Add(site.PropertyId.EntityId.Value);
+                builder.Add((int)site.Plan);
+                builder.Add(site.StartedDay);
+                builder.Add(site.Progress);
+                builder.Add(site.Crew.EntityId.Value);
+            }
+        }
+
+        if (state.Securities is { } securities)
+        {
+            builder.Add("securities");
+            builder.Add(securities.Investor.EntityId.Value);
+            builder.Add(securities.Issuer.EntityId.Value);
+            builder.Add(securities.FirstMortgage.Value);
+            builder.Add(securities.SecondMortgage.Value);
+            builder.Add(securities.PoolAccount.EntityId.Value);
+            builder.Add(securities.ProtectionAccount.EntityId.Value);
+            builder.Add(securities.MaturityDay);
+            builder.Add(securities.TotalFace);
+            builder.Add(securities.Shares);
+            builder.Add(securities.SeniorUnits);
+            builder.Add(securities.JuniorUnits);
+            builder.Add(securities.HasProtection ? 1 : 0);
+            if (securities.Settlement is { } settlement)
+            {
+                builder.Add(settlement.SeniorPaid);
+                builder.Add(settlement.JuniorPaid);
+                builder.Add(settlement.InvestorPaid);
+                builder.Add(settlement.ProtectionPaid);
             }
         }
 

@@ -44,7 +44,6 @@ public sealed class Phase8Scenario
             throw new SnapshotFormatException("The stress scenario needs a separate employer and producer.");
         }
 
-        Engine.Commands.RegisterHandler(new TerminateEmploymentCommandHandler(state.Employment));
     }
 
     public SimulationEngine Engine => _domain.Engine;

@@ -30,6 +30,11 @@ public sealed class HeadlessOptions
     public bool Phase6 { get; init; }
     public bool Phase7 { get; init; }
     public bool Phase8 { get; init; }
+    public bool Phase10 { get; init; }
+    public bool Phase12 { get; init; }
+    public bool Phase13 { get; init; }
+    public bool Phase14 { get; init; }
+    public bool Phase15 { get; init; }
     public StressProfile StressProfile { get; init; }
 
     public static HeadlessOptions Parse(string[] args)
@@ -47,6 +52,11 @@ public sealed class HeadlessOptions
         bool phase6 = false;
         bool phase7 = false;
         bool phase8 = false;
+        bool phase10 = false;
+        bool phase12 = false;
+        bool phase13 = false;
+        bool phase14 = false;
+        bool phase15 = false;
         StressProfile? stressProfile = null;
 
         for (int i = 0; i < args.Length; i++)
@@ -94,6 +104,21 @@ public sealed class HeadlessOptions
                     break;
                 case "--phase8":
                     phase8 = true;
+                    break;
+                case "--phase10":
+                    phase10 = true;
+                    break;
+                case "--phase12":
+                    phase12 = true;
+                    break;
+                case "--phase13":
+                    phase13 = true;
+                    break;
+                case "--phase14":
+                    phase14 = true;
+                    break;
+                case "--phase15":
+                    phase15 = true;
                     break;
                 case "--profile":
                     stressProfile = RequireValue(args, ref i, "--profile") switch
@@ -145,6 +170,31 @@ public sealed class HeadlessOptions
             throw new ArgumentException("--phase8 cannot be combined with another scenario.");
         }
 
+        if (phase10 && (phase2 || phase3 || phase4 || phase5 || phase6 || phase7 || phase8))
+        {
+            throw new ArgumentException("--phase10 cannot be combined with another scenario.");
+        }
+
+        if (phase12 && (phase2 || phase3 || phase4 || phase5 || phase6 || phase7 || phase8 || phase10))
+        {
+            throw new ArgumentException("--phase12 cannot be combined with another scenario.");
+        }
+
+        if (phase13 && (phase2 || phase3 || phase4 || phase5 || phase6 || phase7 || phase8 || phase10 || phase12))
+        {
+            throw new ArgumentException("--phase13 cannot be combined with another scenario.");
+        }
+
+        if (phase14 && (phase2 || phase3 || phase4 || phase5 || phase6 || phase7 || phase8 || phase10 || phase12 || phase13))
+        {
+            throw new ArgumentException("--phase14 cannot be combined with another scenario.");
+        }
+
+        if (phase15 && (phase2 || phase3 || phase4 || phase5 || phase6 || phase7 || phase8 || phase10 || phase12 || phase13 || phase14))
+        {
+            throw new ArgumentException("--phase15 cannot be combined with another scenario.");
+        }
+
         if (stressProfile.HasValue && !phase8)
         {
             throw new ArgumentException("--profile requires --phase8.");
@@ -180,6 +230,11 @@ public sealed class HeadlessOptions
             Phase6 = phase6,
             Phase7 = phase7,
             Phase8 = phase8,
+            Phase10 = phase10,
+            Phase12 = phase12,
+            Phase13 = phase13,
+            Phase14 = phase14,
+            Phase15 = phase15,
             StressProfile = stressProfile ?? StressProfile.Local,
         };
     }
@@ -217,6 +272,11 @@ public sealed class HeadlessOptions
               --phase6                   Run Phase 6 scenario with real estate sales and rent
               --phase7                   Run Phase 7 scenario with savings, credit, and mortgages
               --phase8                   Run the integrated headless stress scenario
+              --phase10                  Create or resume the first-shift world
+              --phase12                  Create or resume the warehouse and courier world
+              --phase13                  Create or resume the player studio world
+              --phase14                  Create or resume the construction world
+              --phase15                  Create or resume the securities world
               --profile <name>           Phase 8 workload: local, regional, population, or churn
               --help, -h                Show this message
             """);

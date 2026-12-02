@@ -126,11 +126,14 @@ public sealed class HouseholdNeedsSystem : ISimulationSystem
                 continue;
             }
 
-            int available = (int)Math.Min(household.MemberCount, economy.AvailableStock);
+            bool manual = state.Provisions?.GetBalance(householdId) is not null;
+            int available = manual ? 0 : (int)Math.Min(household.MemberCount, economy.AvailableStock);
             Money budget = economy.UnitPrice * available + otherNeeds;
             HouseholdBudget.FundSharedAccount(household, population, ledger, budget);
 
-            int consumed = economy.Buy(household.MemberCount, household.AccountId, seller.TreasuryAccountId, ledger);
+            int consumed = manual
+                ? state.Provisions!.Consume(householdId, household.MemberCount)
+                : economy.Buy(household.MemberCount, household.AccountId, seller.TreasuryAccountId, ledger);
             Money satisfied = _needsProfile.DailyEssentialCostPerMember * consumed
                 + PayExternalNeeds(ledger, household.AccountId, otherNeeds);
             if (usePropertyOccupancy && !state.Properties.GetResidence(householdId).IsNone)

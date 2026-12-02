@@ -116,3 +116,44 @@ producer's revenue, rent arrears and loan arrears. Other tests check
 aggregate population and employment turnover. Save/load splits on days
 28, 29, 30, 31 and 61 cover the shock, payday and rotations. CI also
 exercises local, population and churn profiles through the CLI.
+
+Phase 9 adds [a separate Godot integration check](GODOT.md#verify-the-round-trip).
+It runs the actual C# scene in Godot, resumes its save in the headless
+runner, and compares the result with the continuous headless run. It
+also checks that a termination survives the round trip and that the
+original snapshot remains intact.
+
+Phase 10 extends the Godot integration check with an active shift save,
+payroll, stock and wallet changes after buying food, and household
+consumption on day 2. Persistence tests verify the ledger transfers, the
+restored pantry, matching fingerprints after continuing both runs, and
+the rejection of invalid provision quantities and household references.
+
+Phase 11 adds a Godot physics check for entering from near a door,
+driving to work, braking, returning to the walking controller and
+settling payroll. It also checks reverse steering, stopping at a wall,
+blocked door behavior, and the test car reset after opening a save.
+
+Phase 12 verifies payment deferral for unfinished work, one-time payroll
+after completion, the rejection of invalid cargo snapshots, and the
+return of a canceled load to dispatch. The Godot work route restores an
+active courier with loaded goods, drives to receiving and confirms both
+paid shifts in the CLI along with the dispatch and retail stock counts.
+
+Phase 13 verifies licensed payroll across save/load, settlement against
+the distributor's and publisher's accounts, one payout per release,
+expired licenses, and selective acquisition of rights. The Godot
+integration exercises the three releases and checks the resulting
+version 13 save in the CLI.
+
+Phase 14 checks paused-site restoration, hiring and rehiring, property
+reservations, payment arrears and material conservation. The Godot check
+builds a house and a shop, resumes after a save during construction, and
+verifies rent, renovation value and faster supplier restocking. The CLI
+validates the version 14 save and the world ledger.
+
+Phase 15 verifies priority payments, pro-rata rounding, restoration
+before and after maturity, invalid collateral data, recovery after
+settlement, correlated defaults and rejected sales when the dealer has
+insufficient cash. The Godot test buys and sells shares, saves an open
+portfolio and restores the payout in the CLI.

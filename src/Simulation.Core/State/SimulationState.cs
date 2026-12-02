@@ -54,6 +54,65 @@ public sealed class SimulationState
     public PropertiesState Properties { get; internal set; } = new();
     public RealEstateMarketState? RealEstateMarket { get; internal set; }
     public BankingState? Banking { get; internal set; }
+    public HouseholdProvisions? Provisions { get; internal set; }
+    public ProfessionWork? Professions { get; internal set; }
+    public MediaBusiness? Media { get; internal set; }
+    public ConstructionState? Construction { get; internal set; }
+    public SecuritiesMarket? Securities { get; internal set; }
+
+    public void EnableConstruction(PersonId owner, PersonId builder, CompanyId supplier, CompanyId houseBuyer,
+        PropertyId firstLot, PropertyId secondLot)
+    {
+        if (Construction is not null || RealEstateMarket is null || owner == builder || supplier == houseBuyer || firstLot == secondLot
+            || !Population.PersonExists(owner) || !Population.PersonExists(builder) || !Companies.CompanyExists(supplier)
+            || !Companies.CompanyExists(houseBuyer) || Properties.GetProperty(firstLot) is not { Use: PropertyUse.VacantLot }
+            || Properties.GetProperty(secondLot) is not { Use: PropertyUse.VacantLot })
+        {
+            throw new InvalidOperationException("Construction requires a developer, worker, partners, and two registered lots.");
+        }
+
+        Construction = new ConstructionState(owner, builder, supplier, houseBuyer, firstLot, secondLot);
+    }
+
+    public void EnableMediaBusiness(PersonId owner, PersonId developer, PersonId illustrator, CompanyId distributor,
+        CompanyId licensor, CompanyId acquisitionTarget)
+    {
+        if (Media is not null || owner == developer || owner == illustrator || developer == illustrator || distributor == licensor
+            || acquisitionTarget == distributor || acquisitionTarget == licensor || !Companies.CompanyExists(acquisitionTarget)
+            || !Companies.CompanyExists(distributor) || !Companies.CompanyExists(licensor)
+            || Population.GetPerson(owner).IsNone || Population.GetPerson(developer).IsNone || Population.GetPerson(illustrator).IsNone)
+        {
+            throw new InvalidOperationException("Media production needs an owner, two creators and two independent partner companies.");
+        }
+
+        Media = new MediaBusiness(owner, developer, illustrator, distributor, licensor, acquisitionTarget);
+    }
+
+    public void EnableProfessions(PersonId workerId, JobPositionId warehouseId, JobPositionId courierId)
+    {
+        var warehouse = Companies.GetPosition(warehouseId);
+        var courier = Companies.GetPosition(courierId);
+        if (Professions is not null || BasicEconomy is not { } market || Population.GetPerson(workerId).IsNone
+            || warehouse.IsNone || courier.IsNone || warehouseId == courierId
+            || warehouse.CompanyId != market.SellerId || courier.CompanyId != market.SellerId
+            || warehouse.Compensation.PayIntervalDays != 1 || courier.Compensation.PayIntervalDays != 1)
+        {
+            throw new InvalidOperationException("Playable professions require a worker and two daily positions at the market company.");
+        }
+
+        Professions = new ProfessionWork(workerId, warehouseId, courierId);
+        market.ProduceForDelivery(ProfessionWork.BatchSize);
+    }
+
+    public void EnableManualProvisioning(HouseholdId householdId)
+    {
+        if (BasicEconomy is null || !Population.HouseholdExists(householdId))
+        {
+            throw new InvalidOperationException("Manual provisioning requires an existing household and goods market.");
+        }
+
+        (Provisions ??= new HouseholdProvisions()).Enable(householdId);
+    }
 
     public BankingState EnableBanking(CompanyId bankId)
     {
@@ -129,6 +188,11 @@ public sealed class SimulationState
             Properties = Properties.Clone(),
             RealEstateMarket = RealEstateMarket?.Clone(),
             Banking = Banking?.Clone(),
+            Provisions = Provisions?.Clone(),
+            Professions = Professions?.Clone(),
+            Media = Media?.Clone(),
+            Construction = Construction?.Clone(),
+            Securities = Securities?.Clone(),
         };
     }
 }

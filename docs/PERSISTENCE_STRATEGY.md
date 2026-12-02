@@ -2,8 +2,8 @@
 
 ## Current JSON snapshots
 
-`SimulationSnapshotDto` is the typed format used by the Phase 3 through
-Phase 7 scenarios. Format version 6 contains the following sections:
+`SimulationSnapshotDto` is the typed format for economic scenarios.
+Format version 6 contains the following sections:
 
 - Kernel state with world seed, logical clock, next entity ID, and next
   event sequence number.
@@ -51,6 +51,44 @@ schedule is reconstructed from the saved logical clock and world
 entities. On a boundary day it advances the scheduled systems and
 applies the external input before saving. Resume a stress snapshot in
 `--phase8` mode to continue that schedule.
+
+Phase 10 writes version 11 for worlds with manually supplied households.
+The provisions section stores purchased and consumed units per registered
+household. Its total purchases are bounded by the market's recorded sales.
+The employment section already stores the player's active shift. Godot
+and CLI `--phase10` restore the same domain state. The Godot scene places
+the player by the starting house whenever a save opens.
+
+Phase 12 writes version 12 for worlds with playable professions. The
+section links the playable worker to the two positions, records warehouse
+stock and stores the current task and reserved load by active contract ID.
+The reader checks role, cargo and stock consistency before applying the
+snapshot. These saves use `--phase12` in the CLI. Older worlds keep their
+existing snapshot formats and work rules. The prototype still places
+the car and character at their starting positions after loading.
+
+Phase 13 writes version 13 for worlds with the studio. The media section
+records the owner, studio and partners, acquisition date, and the project
+history keyed by employment contract. Each project stores its format,
+paid production days, license expiry or acquired rights, and closure.
+Restoration reconciles projects with their contracts and checks which
+rights apply. All cash stays in the ledger. Use `--phase13` to read these
+saves in the CLI. Versions 6 through 12 retain their original formats.
+
+Phase 14 writes version 14 for construction and extended property uses.
+Properties store their use and improvement level without changing entity
+IDs. The construction section stores materials, the developer's company,
+the current site, and its crew contract. Loading validates occupancy,
+material quantities, title and crew references, and restores the site's
+reservation. Older snapshots retain their original layouts and default
+to residential property with zero improvements.
+
+Phase 15 writes version 15 for securities. The section links the
+investor, issuer, two mortgages, collection and guarantee accounts,
+holdings, protection and settlement. The reader derives maturity and
+face value from the loan schedules. It checks segregated balances and
+validates the distribution and guarantee after maturity. Earlier
+formats retain their original versions and loan routing.
 
 The reader validates the version, entity identities, account ownership,
 supply accounting, and relationships across domains. An active contract

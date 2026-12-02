@@ -1,0 +1,177 @@
+{
+  "FormatVersion": 12,
+  "Kernel": {
+    "WorldSeed": 123456,
+    "CurrentInstantSeconds": 0,
+    "NextEntityId": 17,
+    "NextEventSequenceNumber": 1
+  },
+  "Population": {
+    "Individuals": [
+      {
+        "PersonId": 3,
+        "HouseholdId": 1,
+        "BirthDayIndex": -6570,
+        "PersonalAccountId": 4
+      },
+      {
+        "PersonId": 7,
+        "HouseholdId": 5,
+        "BirthDayIndex": -6935,
+        "PersonalAccountId": 8
+      }
+    ],
+    "Households": [
+      {
+        "HouseholdId": 1,
+        "AccountId": 2,
+        "MemberIds": [
+          3
+        ]
+      },
+      {
+        "HouseholdId": 5,
+        "AccountId": 6,
+        "MemberIds": [
+          7
+        ]
+      }
+    ],
+    "Cohorts": [],
+    "HouseholdNeeds": []
+  },
+  "MoneyLedger": {
+    "Currency": "USD",
+    "Accounts": [
+      {
+        "AccountId": 2,
+        "OwnerId": 1,
+        "BalanceMinorUnits": 0
+      },
+      {
+        "AccountId": 4,
+        "OwnerId": 3,
+        "BalanceMinorUnits": 0
+      },
+      {
+        "AccountId": 6,
+        "OwnerId": 5,
+        "BalanceMinorUnits": 0
+      },
+      {
+        "AccountId": 8,
+        "OwnerId": 7,
+        "BalanceMinorUnits": 0
+      },
+      {
+        "AccountId": 10,
+        "OwnerId": 9,
+        "BalanceMinorUnits": 10000000
+      }
+    ],
+    "TotalExternalCredits": 10000000,
+    "TotalExternalDebits": 0
+  },
+  "Companies": {
+    "Companies": [
+      {
+        "CompanyId": 9,
+        "Name": "Company-0",
+        "TreasuryAccountId": 10
+      }
+    ],
+    "JobPositions": [
+      {
+        "JobPositionId": 11,
+        "CompanyId": 9,
+        "JobRoleCode": "general-worker",
+        "PayAmountMinorUnits": 400000,
+        "PayIntervalDays": 30,
+        "Currency": "USD"
+      },
+      {
+        "JobPositionId": 13,
+        "CompanyId": 9,
+        "JobRoleCode": "warehouse-operator",
+        "PayAmountMinorUnits": 18000,
+        "PayIntervalDays": 1,
+        "Currency": "USD"
+      },
+      {
+        "JobPositionId": 16,
+        "CompanyId": 9,
+        "JobRoleCode": "courier",
+        "PayAmountMinorUnits": 24000,
+        "PayIntervalDays": 1,
+        "Currency": "USD"
+      }
+    ]
+  },
+  "Employment": {
+    "Contracts": [
+      {
+        "EmploymentContractId": 12,
+        "PersonId": 3,
+        "CompanyId": 9,
+        "JobPositionId": 11,
+        "StartDayIndex": 0,
+        "EndDayIndex": -1,
+        "PayAmountMinorUnits": 400000,
+        "PayIntervalDays": 30,
+        "Currency": "USD"
+      }
+    ],
+    "PayrollStates": [
+      {
+        "EmploymentContractId": 12,
+        "AccruedUnpaidWagesMinorUnits": 0,
+        "ConsecutiveMissedPayPeriods": 0,
+        "NextPayDayIndex": 30
+      }
+    ]
+  },
+  "BasicEconomy": {
+    "SellerId": 9,
+    "InitialInputs": 720,
+    "DailyProductionLimit": 3,
+    "UnitPriceMinorUnits": 2500,
+    "UnitsProduced": 3,
+    "UnitsDemanded": 0,
+    "UnitsSold": 0,
+    "RevenueMinorUnits": 0
+  },
+  "Properties": [
+    {
+      "PropertyId": 14,
+      "Name": "Home 1",
+      "OwnerId": 3,
+      "OccupantHouseholdId": 1
+    },
+    {
+      "PropertyId": 15,
+      "Name": "Home 5",
+      "OwnerId": 7,
+      "OccupantHouseholdId": 5
+    }
+  ],
+  "RealEstateMarket": {
+    "SalesCount": 0,
+    "SalesValueMinorUnits": 0,
+    "Listings": [],
+    "Leases": []
+  },
+  "Provisions": [
+    {
+      "HouseholdId": 5,
+      "Purchased": 0,
+      "Consumed": 0
+    }
+  ],
+  "Professions": {
+    "WorkerId": 7,
+    "WarehousePositionId": 13,
+    "CourierPositionId": 16,
+    "UnitsAwaitingDelivery": 3,
+    "Progress": null
+  }
+}

@@ -10,10 +10,9 @@ this supports.
    `Simulation.Persistence`, `Simulation.Headless`,
    `Simulation.Benchmarks`, or `Game.Godot`. Zero filesystem, console, or
    network I/O inside `Simulation.Core`.
-2. **No Godot until Phase 9.** No Godot package reference, no `Node`, no
-   `Vector2`/`Vector3`/`Transform`/`Resource`, no
-   `GodotSimulationManager`/`GameEngineBridge`-style adapter, anywhere in
-   this repository, until a task explicitly starts Phase 9.
+2. **Godot stays in `Game.Godot`.** Engine packages, node types, and
+   presentation adapters belong to the Godot project. Keep the headless
+   solution buildable independently.
 3. **No microservices / distributed architecture.** No HTTP server, no
    message broker, no database server, no containers, no DI container.
    See `docs/adr/0005-no-microservices.md`.

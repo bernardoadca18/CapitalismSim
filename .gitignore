@@ -16,6 +16,7 @@ BenchmarkDotNet.Artifacts/
 .vs/
 .vscode/
 .idea/
+.godot/
 *.user
 *.suo
 *.userosscache

@@ -1,0 +1,14 @@
+<!-- Godot.NET.Sdk supplies the editor bindings and source generators for this frontend. -->
+<Project Sdk="Godot.NET.Sdk/4.7.2">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>CapitalismSim.Game</RootNamespace>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <!-- The Godot SDK pins versions of its implicit package references. -->
+    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Simulation.Core\Simulation.Core.csproj" />
+    <ProjectReference Include="..\Simulation.Persistence\Simulation.Persistence.csproj" />
+  </ItemGroup>
+</Project>

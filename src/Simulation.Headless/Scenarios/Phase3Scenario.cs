@@ -6,7 +6,7 @@ using CapitalismSim.Simulation.Core.Engine;
 using CapitalismSim.Simulation.Core.Employment;
 using CapitalismSim.Simulation.Core.Finance;
 using CapitalismSim.Simulation.Core.Population;
-using CapitalismSim.Simulation.Core.Scheduling;
+using CapitalismSim.Simulation.Core.Properties;
 using CapitalismSim.Simulation.Core.Systems;
 using CapitalismSim.Simulation.Core.Time;
 using CapitalismSim.Simulation.Persistence.Snapshots;
@@ -45,6 +45,154 @@ public sealed class Phase3Scenario
 
     public static Phase3Scenario CreateWithBasicEconomy(ulong seed, long initialInputs = 720, int dailyProductionLimit = 2) =>
         RegisterSystems(CreateWorld(seed, 1, 2, 2, 1, (initialInputs, dailyProductionLimit)));
+
+    public static Phase3Scenario CreateFirstShift(ulong seed)
+        => RegisterSystems(CreateFirstShiftWorld(seed, enableProfessions: false));
+
+    public static Phase3Scenario CreateWithProfessions(ulong seed)
+        => RegisterSystems(CreateFirstShiftWorld(seed, enableProfessions: true));
+
+    public static Phase3Scenario CreateWithStudio(ulong seed)
+        => RegisterSystems(CreateStudioWorld(seed));
+
+    public static Phase3Scenario CreateWithConstruction(ulong seed)
+        => RegisterSystems(CreateConstructionWorld(seed));
+
+    public static Phase3Scenario CreateWithMarkets(ulong seed)
+    {
+        var engine = CreateConstructionWorld(seed);
+        var state = engine.State;
+        var ledger = state.MoneyLedger;
+        var media = state.Media!;
+        var bankId = new CompanyId(engine.EntityIds.Allocate());
+        var treasury = new AccountId(engine.EntityIds.Allocate());
+        ledger.CreateAccount(treasury, bankId.EntityId);
+        ledger.ExternalCredit(treasury, new Money(700000, ledger.Currency), MoneyFlowReason.InitialEndowment);
+        state.Companies.CreateCompany(new Company(bankId, "Banco Aurora", treasury), ledger);
+        var bank = state.EnableBanking(bankId);
+
+        EntityId MakeMortgage(string name, CompanyId buyer)
+        {
+            var market = state.RealEstateMarket!;
+            var seller = media.DistributorId.EntityId;
+            var home = state.Properties.Register(engine.EntityIds, name, seller, state.Population, state.Companies);
+            market.ListForSale(state, home, seller, new Money(20000, ledger.Currency));
+            return bank.FinancePurchase(engine, buyer.EntityId, home, new LoanTerms(500, 4, 4));
+        }
+
+        var first = MakeMortgage("Residencial das Garças", media.LicensorId);
+        var second = MakeMortgage("Residencial da Estação", media.AcquisitionTargetId);
+        SecuritiesMarket.Open(engine, media.OwnerId, state.Construction!.SupplierId, first, second);
+        return RegisterSystems(engine);
+    }
+
+    private static SimulationEngine CreateConstructionWorld(ulong seed)
+    {
+        var engine = CreateStudioWorld(seed);
+        var state = engine.State;
+        var ledger = state.MoneyLedger;
+        var media = state.Media!;
+        var market = state.RealEstateMarket!;
+
+        var builder = new PersonId(engine.EntityIds.Allocate());
+        var wallet = new AccountId(engine.EntityIds.Allocate());
+        var household = new HouseholdId(engine.EntityIds.Allocate());
+        var shared = new AccountId(engine.EntityIds.Allocate());
+        ledger.CreateAccount(wallet, builder.EntityId);
+        ledger.CreateAccount(shared, household.EntityId);
+        state.Population.CreateHousehold(household, shared);
+        state.Population.AddPerson(Person.WithAge(builder, household, 35, referenceSimulationDay: 0, wallet));
+        var existingHome = state.Properties.Register(engine.EntityIds, "Casa da equipe de obras", builder.EntityId, state.Population, state.Companies);
+        state.Properties.MoveIn(household, existingHome, state.Population);
+
+        var supplier = new CompanyId(engine.EntityIds.Allocate());
+        var treasury = new AccountId(engine.EntityIds.Allocate());
+        ledger.CreateAccount(treasury, supplier.EntityId);
+        ledger.ExternalCredit(treasury, new Money(200000, ledger.Currency), MoneyFlowReason.InitialEndowment);
+        state.Companies.CreateCompany(new Company(supplier, "Pedra Alta Materiais", treasury), ledger);
+
+        var landOwner = media.LicensorId.EntityId;
+        var first = state.Properties.Register(engine.EntityIds, "Lote A", landOwner, state.Population, state.Companies, PropertyUse.VacantLot);
+        var second = state.Properties.Register(engine.EntityIds, "Lote B", landOwner, state.Population, state.Companies, PropertyUse.VacantLot);
+        market.ListForSale(state, first, landOwner, new Money(6000, ledger.Currency));
+        market.ListForSale(state, second, landOwner, new Money(8000, ledger.Currency));
+        state.EnableConstruction(media.OwnerId, builder, supplier, media.DistributorId, first, second);
+        return engine;
+    }
+
+    private static SimulationEngine CreateStudioWorld(ulong seed)
+    {
+        var engine = CreateFirstShiftWorld(seed, enableProfessions: true);
+        var state = engine.State;
+        var ledger = state.MoneyLedger;
+        var household = new HouseholdId(engine.EntityIds.Allocate());
+        var shared = new AccountId(engine.EntityIds.Allocate());
+        ledger.CreateAccount(shared, household.EntityId);
+        state.Population.CreateHousehold(household, shared);
+
+        PersonId CreateCreator(int age)
+        {
+            var id = new PersonId(engine.EntityIds.Allocate());
+            var account = new AccountId(engine.EntityIds.Allocate());
+            ledger.CreateAccount(account, id.EntityId);
+            state.Population.AddPerson(Person.WithAge(id, household, age, referenceSimulationDay: 0, account));
+            return id;
+        }
+
+        CompanyId CreatePartner(string name, long funds)
+        {
+            var id = new CompanyId(engine.EntityIds.Allocate());
+            var treasury = new AccountId(engine.EntityIds.Allocate());
+            ledger.CreateAccount(treasury, id.EntityId);
+            ledger.ExternalCredit(treasury, new Money(funds, ledger.Currency), MoneyFlowReason.InitialEndowment);
+            state.Companies.CreateCompany(new Company(id, name, treasury), ledger);
+            return id;
+        }
+
+        var developer = CreateCreator(28);
+        var illustrator = CreateCreator(31);
+        var home = state.Properties.Register(engine.EntityIds, "Casa dos criadores", developer.EntityId, state.Population, state.Companies);
+        state.Properties.MoveIn(household, home, state.Population);
+
+        var distributor = CreatePartner("Farol Distribuição", 240000);
+        var licensor = CreatePartner("Quadrantes Editora", 100000);
+        var target = CreatePartner("Oficina Nacre", 10000);
+        state.EnableMediaBusiness(state.Professions!.WorkerId, developer, illustrator, distributor, licensor, target);
+        return engine;
+    }
+
+    private static SimulationEngine CreateFirstShiftWorld(ulong seed, bool enableProfessions)
+    {
+        var engine = CreateWorld(seed, 1, 1, 2, 1, (720, 3), householdEndowment: 0);
+        var state = engine.State;
+        var company = state.Companies.GetAllCompanyIds().Single();
+        var shiftPositionId = new JobPositionId(engine.EntityIds.Allocate());
+        var warehouseRole = enableProfessions ? JobRoleCode.FromString("warehouse-operator") : JobRoleCode.GeneralWorker;
+        state.Companies.AddPosition(new JobPosition(shiftPositionId, company, warehouseRole,
+            new CompensationTerms(18000, 1, state.MoneyLedger.Currency)));
+
+        state.EnableRealEstateMarket();
+        var unemployed = state.Population.GetAllPersonIds()
+            .Single(id => !state.Employment.GetActiveContractsForPerson(id).Any());
+        state.EnableManualProvisioning(state.Population.GetPerson(unemployed).HouseholdId);
+        foreach (var householdId in state.Population.GetAllHouseholdIds().OrderBy(id => id.EntityId.Value))
+        {
+            var resident = state.Population.GetHousehold(householdId)!.Members.Single();
+            var home = state.Properties.Register(engine.EntityIds, $"Home {householdId.EntityId.Value}",
+                resident.EntityId, state.Population, state.Companies);
+            state.Properties.MoveIn(householdId, home, state.Population);
+        }
+
+        if (enableProfessions)
+        {
+            var courierId = new JobPositionId(engine.EntityIds.Allocate());
+            state.Companies.AddPosition(new JobPosition(courierId, company, JobRoleCode.FromString("courier"),
+                new CompensationTerms(24000, 1, state.MoneyLedger.Currency)));
+            state.EnableProfessions(unemployed, shiftPositionId, courierId);
+        }
+
+        return engine;
+    }
 
     public static Phase3Scenario CreateWithProperties(ulong seed) => RegisterSystems(CreatePropertyWorld(seed));
 
@@ -114,7 +262,8 @@ public sealed class Phase3Scenario
         int positionsPerCompany,
         int householdCount,
         int personsPerHousehold,
-        (long InitialInputs, int DailyProductionLimit)? economySettings)
+        (long InitialInputs, int DailyProductionLimit)? economySettings,
+        long householdEndowment = 300000)
     {
         var currency = CurrencyCode.USD;
         var engine = new SimulationEngine(new SimulationEngineOptions
@@ -124,7 +273,7 @@ public sealed class Phase3Scenario
             Currency = currency,
         });
 
-        PopulateSimulation(engine, companyCount, positionsPerCompany, householdCount, personsPerHousehold, currency);
+        PopulateSimulation(engine, companyCount, positionsPerCompany, householdCount, personsPerHousehold, currency, householdEndowment);
         if (economySettings is { } settings)
         {
             var seller = engine.State.Companies.GetAllCompanyIds().Single();
@@ -137,35 +286,7 @@ public sealed class Phase3Scenario
     internal static Phase3Scenario RegisterSystems(SimulationEngine engine)
     {
         var currency = engine.State.MoneyLedger.Currency;
-        var daily = new SchedulingPolicy(SimulationInstant.Epoch, SimulationDuration.FromDays(1));
-        var needsSystem = new HouseholdNeedsSystem(currency);
-        var payrollSystem = new PayrollSystem();
-        if (engine.State.BasicEconomy is not null || engine.State.RealEstateMarket is not null || engine.State.Banking is not null)
-        {
-            // Wages fund rent before households buy goods.
-            engine.Scheduler.Register(payrollSystem, daily);
-            if (engine.State.Banking is not null)
-            {
-                engine.Scheduler.Register(new DebtServiceSystem(), daily);
-            }
-
-            if (engine.State.RealEstateMarket is not null)
-            {
-                engine.Scheduler.Register(new RentSystem(), daily);
-            }
-
-            if (engine.State.BasicEconomy is not null)
-            {
-                engine.Scheduler.Register(new BasicProductionSystem(), daily);
-            }
-
-            engine.Scheduler.Register(needsSystem, daily);
-        }
-        else
-        {
-            engine.Scheduler.Register(needsSystem, daily);
-            engine.Scheduler.Register(payrollSystem, daily);
-        }
+        var (needsSystem, payrollSystem) = EconomicRuntime.RegisterDailySystems(engine);
 
         return new Phase3Scenario
         {
@@ -182,12 +303,12 @@ public sealed class Phase3Scenario
         int positionsPerCompany,
         int householdCount,
         int personsPerHousehold,
-        CurrencyCode currency)
+        CurrencyCode currency,
+        long householdEndowment)
     {
         var population = engine.State.Population;
         var ledger = engine.State.MoneyLedger;
         var companies = engine.State.Companies;
-        var employment = engine.State.Employment;
 
         // Create households and persons first
         var allPersons = new List<PersonId>();
@@ -203,7 +324,7 @@ public sealed class Phase3Scenario
             ledger.CreateAccount(accountId, householdEntityId);
 
             // Initial endowment: $3000 per household (less than Phase 2 to simulate need for wages)
-            ledger.ExternalCredit(accountId, new Money(300000, currency), MoneyFlowReason.InitialEndowment);
+            ledger.ExternalCredit(accountId, new Money(householdEndowment, currency), MoneyFlowReason.InitialEndowment);
 
             // Create persons in household
             for (int p = 0; p < personsPerHousehold; p++)
@@ -260,14 +381,7 @@ public sealed class Phase3Scenario
             }
         }
 
-        // Register HirePersonCommandHandler on the simulation command dispatcher
-        var hireHandler = new HirePersonCommandHandler(
-            population,
-            companies,
-            employment,
-            ledger,
-            engine.EntityIds);
-        engine.Commands.RegisterHandler(hireHandler);
+        EconomicRuntime.RegisterEmploymentCommands(engine);
 
         // Hire persons for available positions using the public HirePersonCommand
         int personIndex = 0;
@@ -300,30 +414,8 @@ public sealed class Phase3Scenario
     /// </summary>
     public static Phase3Scenario FromSnapshot(SimulationSnapshotDto snapshot)
     {
-        ArgumentNullException.ThrowIfNull(snapshot);
-
-        var currency = snapshot.MoneyLedger is not null
-            ? new CurrencyCode(snapshot.MoneyLedger.Currency)
-            : CurrencyCode.USD;
-
-        var engine = new SimulationEngine(new SimulationEngineOptions
-        {
-            WorldSeed = snapshot.Kernel.WorldSeed,
-            StartInstant = SimulationInstant.Epoch,
-            Currency = currency,
-        });
-
-        SimulationSnapshotReader.Apply(engine, snapshot);
-
-        // Register command handlers on the restored engine
-        var hireHandler = new HirePersonCommandHandler(
-            engine.State.Population,
-            engine.State.Companies,
-            engine.State.Employment,
-            engine.State.MoneyLedger,
-            engine.EntityIds);
-        engine.Commands.RegisterHandler(hireHandler);
-
+        var engine = SimulationSnapshotReader.Restore(snapshot);
+        EconomicRuntime.RegisterEmploymentCommands(engine);
         return RegisterSystems(engine);
     }
 

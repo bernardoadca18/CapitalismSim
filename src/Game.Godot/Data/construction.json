@@ -1,0 +1,341 @@
+{
+  "FormatVersion": 14,
+  "Kernel": {
+    "WorldSeed": 123456,
+    "CurrentInstantSeconds": 0,
+    "NextEntityId": 39,
+    "NextEventSequenceNumber": 1
+  },
+  "Population": {
+    "Individuals": [
+      {
+        "PersonId": 3,
+        "HouseholdId": 1,
+        "BirthDayIndex": -6570,
+        "PersonalAccountId": 4
+      },
+      {
+        "PersonId": 7,
+        "HouseholdId": 5,
+        "BirthDayIndex": -6935,
+        "PersonalAccountId": 8
+      },
+      {
+        "PersonId": 19,
+        "HouseholdId": 17,
+        "BirthDayIndex": -10220,
+        "PersonalAccountId": 20
+      },
+      {
+        "PersonId": 21,
+        "HouseholdId": 17,
+        "BirthDayIndex": -11315,
+        "PersonalAccountId": 22
+      },
+      {
+        "PersonId": 30,
+        "HouseholdId": 32,
+        "BirthDayIndex": -12775,
+        "PersonalAccountId": 31
+      }
+    ],
+    "Households": [
+      {
+        "HouseholdId": 1,
+        "AccountId": 2,
+        "MemberIds": [
+          3
+        ]
+      },
+      {
+        "HouseholdId": 5,
+        "AccountId": 6,
+        "MemberIds": [
+          7
+        ]
+      },
+      {
+        "HouseholdId": 17,
+        "AccountId": 18,
+        "MemberIds": [
+          19,
+          21
+        ]
+      },
+      {
+        "HouseholdId": 32,
+        "AccountId": 33,
+        "MemberIds": [
+          30
+        ]
+      }
+    ],
+    "Cohorts": [],
+    "HouseholdNeeds": []
+  },
+  "MoneyLedger": {
+    "Currency": "USD",
+    "Accounts": [
+      {
+        "AccountId": 2,
+        "OwnerId": 1,
+        "BalanceMinorUnits": 0
+      },
+      {
+        "AccountId": 4,
+        "OwnerId": 3,
+        "BalanceMinorUnits": 0
+      },
+      {
+        "AccountId": 6,
+        "OwnerId": 5,
+        "BalanceMinorUnits": 0
+      },
+      {
+        "AccountId": 8,
+        "OwnerId": 7,
+        "BalanceMinorUnits": 0
+      },
+      {
+        "AccountId": 10,
+        "OwnerId": 9,
+        "BalanceMinorUnits": 10000000
+      },
+      {
+        "AccountId": 18,
+        "OwnerId": 17,
+        "BalanceMinorUnits": 0
+      },
+      {
+        "AccountId": 20,
+        "OwnerId": 19,
+        "BalanceMinorUnits": 0
+      },
+      {
+        "AccountId": 22,
+        "OwnerId": 21,
+        "BalanceMinorUnits": 0
+      },
+      {
+        "AccountId": 25,
+        "OwnerId": 24,
+        "BalanceMinorUnits": 240000
+      },
+      {
+        "AccountId": 27,
+        "OwnerId": 26,
+        "BalanceMinorUnits": 100000
+      },
+      {
+        "AccountId": 29,
+        "OwnerId": 28,
+        "BalanceMinorUnits": 10000
+      },
+      {
+        "AccountId": 31,
+        "OwnerId": 30,
+        "BalanceMinorUnits": 0
+      },
+      {
+        "AccountId": 33,
+        "OwnerId": 32,
+        "BalanceMinorUnits": 0
+      },
+      {
+        "AccountId": 36,
+        "OwnerId": 35,
+        "BalanceMinorUnits": 200000
+      }
+    ],
+    "TotalExternalCredits": 10550000,
+    "TotalExternalDebits": 0
+  },
+  "Companies": {
+    "Companies": [
+      {
+        "CompanyId": 9,
+        "Name": "Company-0",
+        "TreasuryAccountId": 10
+      },
+      {
+        "CompanyId": 24,
+        "Name": "Farol Distribui\u00E7\u00E3o",
+        "TreasuryAccountId": 25
+      },
+      {
+        "CompanyId": 26,
+        "Name": "Quadrantes Editora",
+        "TreasuryAccountId": 27
+      },
+      {
+        "CompanyId": 28,
+        "Name": "Oficina Nacre",
+        "TreasuryAccountId": 29
+      },
+      {
+        "CompanyId": 35,
+        "Name": "Pedra Alta Materiais",
+        "TreasuryAccountId": 36
+      }
+    ],
+    "JobPositions": [
+      {
+        "JobPositionId": 11,
+        "CompanyId": 9,
+        "JobRoleCode": "general-worker",
+        "PayAmountMinorUnits": 400000,
+        "PayIntervalDays": 30,
+        "Currency": "USD"
+      },
+      {
+        "JobPositionId": 13,
+        "CompanyId": 9,
+        "JobRoleCode": "warehouse-operator",
+        "PayAmountMinorUnits": 18000,
+        "PayIntervalDays": 1,
+        "Currency": "USD"
+      },
+      {
+        "JobPositionId": 16,
+        "CompanyId": 9,
+        "JobRoleCode": "courier",
+        "PayAmountMinorUnits": 24000,
+        "PayIntervalDays": 1,
+        "Currency": "USD"
+      }
+    ]
+  },
+  "Employment": {
+    "Contracts": [
+      {
+        "EmploymentContractId": 12,
+        "PersonId": 3,
+        "CompanyId": 9,
+        "JobPositionId": 11,
+        "StartDayIndex": 0,
+        "EndDayIndex": -1,
+        "PayAmountMinorUnits": 400000,
+        "PayIntervalDays": 30,
+        "Currency": "USD"
+      }
+    ],
+    "PayrollStates": [
+      {
+        "EmploymentContractId": 12,
+        "AccruedUnpaidWagesMinorUnits": 0,
+        "ConsecutiveMissedPayPeriods": 0,
+        "NextPayDayIndex": 30
+      }
+    ]
+  },
+  "BasicEconomy": {
+    "SellerId": 9,
+    "InitialInputs": 720,
+    "DailyProductionLimit": 3,
+    "UnitPriceMinorUnits": 2500,
+    "UnitsProduced": 3,
+    "UnitsDemanded": 0,
+    "UnitsSold": 0,
+    "RevenueMinorUnits": 0
+  },
+  "Properties": [
+    {
+      "PropertyId": 14,
+      "Name": "Home 1",
+      "OwnerId": 3,
+      "OccupantHouseholdId": 1
+    },
+    {
+      "PropertyId": 15,
+      "Name": "Home 5",
+      "OwnerId": 7,
+      "OccupantHouseholdId": 5
+    },
+    {
+      "PropertyId": 23,
+      "Name": "Casa dos criadores",
+      "OwnerId": 19,
+      "OccupantHouseholdId": 17
+    },
+    {
+      "PropertyId": 34,
+      "Name": "Casa da equipe de obras",
+      "OwnerId": 30,
+      "OccupantHouseholdId": 32
+    },
+    {
+      "PropertyId": 37,
+      "Name": "Lote A",
+      "OwnerId": 26,
+      "OccupantHouseholdId": 0,
+      "Use": 1
+    },
+    {
+      "PropertyId": 38,
+      "Name": "Lote B",
+      "OwnerId": 26,
+      "OccupantHouseholdId": 0,
+      "Use": 1
+    }
+  ],
+  "RealEstateMarket": {
+    "SalesCount": 0,
+    "SalesValueMinorUnits": 0,
+    "Listings": [
+      {
+        "PropertyId": 37,
+        "PriceMinorUnits": 6000,
+        "IntervalDays": 0,
+        "Periods": 0
+      },
+      {
+        "PropertyId": 38,
+        "PriceMinorUnits": 8000,
+        "IntervalDays": 0,
+        "Periods": 0
+      }
+    ],
+    "Leases": []
+  },
+  "Provisions": [
+    {
+      "HouseholdId": 5,
+      "Purchased": 0,
+      "Consumed": 0
+    }
+  ],
+  "Professions": {
+    "WorkerId": 7,
+    "WarehousePositionId": 13,
+    "CourierPositionId": 16,
+    "UnitsAwaitingDelivery": 3,
+    "Progress": null
+  },
+  "Media": {
+    "OwnerId": 7,
+    "DeveloperId": 19,
+    "IllustratorId": 21,
+    "DistributorId": 24,
+    "LicensorId": 26,
+    "AcquisitionTargetId": 28,
+    "AcquiredOnDay": null,
+    "StudioId": 0,
+    "GamePositionId": 0,
+    "ComicPositionId": 0,
+    "Projects": []
+  },
+  "Construction": {
+    "OwnerId": 7,
+    "BuilderId": 30,
+    "SupplierId": 35,
+    "HouseBuyerId": 24,
+    "FirstLotId": 37,
+    "SecondLotId": 38,
+    "CompanyId": 0,
+    "BuilderPositionId": 0,
+    "SupplierStock": 6,
+    "SupplierReserve": 42,
+    "Materials": 0,
+    "Site": null
+  }
+}

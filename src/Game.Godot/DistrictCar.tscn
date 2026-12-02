@@ -1,0 +1,117 @@
+[gd_scene load_steps=14 format=3]
+
+[ext_resource type="Script" path="res://DistrictCar.cs" id="1"]
+
+[sub_resource type="BoxShape3D" id="ChassisCollision"]
+size = Vector3(1.64, 1.3, 3.05)
+
+[sub_resource type="StandardMaterial3D" id="Paint"]
+albedo_color = Color(0.31, 0.38, 0.63, 1)
+roughness = 0.68
+
+[sub_resource type="StandardMaterial3D" id="Glass"]
+albedo_color = Color(0.13, 0.21, 0.26, 1)
+roughness = 0.42
+
+[sub_resource type="StandardMaterial3D" id="Rubber"]
+albedo_color = Color(0.08, 0.09, 0.1, 1)
+roughness = 0.95
+
+[sub_resource type="StandardMaterial3D" id="FrontLight"]
+albedo_color = Color(0.97, 0.85, 0.53, 1)
+
+[sub_resource type="StandardMaterial3D" id="RearLight"]
+albedo_color = Color(0.68, 0.18, 0.12, 1)
+
+[sub_resource type="BoxMesh" id="Body"]
+material = SubResource("Paint")
+size = Vector3(1.6, 0.50, 3.02)
+
+[sub_resource type="BoxMesh" id="Cabin"]
+material = SubResource("Glass")
+size = Vector3(1.3, 0.40, 1.47)
+
+[sub_resource type="BoxMesh" id="Roof"]
+material = SubResource("Paint")
+size = Vector3(1.34, 0.10, 1.56)
+
+[sub_resource type="CylinderMesh" id="Wheel"]
+material = SubResource("Rubber")
+top_radius = 0.29
+bottom_radius = 0.29
+height = 0.23
+radial_segments = 20
+
+[sub_resource type="BoxMesh" id="HeadlightMesh"]
+material = SubResource("FrontLight")
+size = Vector3(0.32, 0.15, 0.04)
+
+[sub_resource type="BoxMesh" id="TaillightMesh"]
+material = SubResource("RearLight")
+size = Vector3(0.30, 0.13, 0.04)
+
+[node name="DistrictCar" type="CharacterBody3D" node_paths=PackedStringArray("DrivingCamera")]
+motion_mode = 1
+script = ExtResource("1")
+DrivingCamera = NodePath("CameraArm/Camera3D")
+
+[node name="Chassis" type="CollisionShape3D" parent="."]
+position = Vector3(0, 0.67, 0)
+shape = SubResource("ChassisCollision")
+
+[node name="Body" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.50, 0)
+mesh = SubResource("Body")
+
+[node name="Cabin" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.93, 0.13)
+mesh = SubResource("Cabin")
+
+[node name="Roof" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.16, 0.13)
+mesh = SubResource("Roof")
+
+[node name="FrontLeftWheel" type="MeshInstance3D" parent="."]
+position = Vector3(-0.71, 0.29, -1.0)
+rotation = Vector3(0, 0, 1.570796)
+mesh = SubResource("Wheel")
+
+[node name="FrontRightWheel" type="MeshInstance3D" parent="."]
+position = Vector3(0.71, 0.29, -1.0)
+rotation = Vector3(0, 0, 1.570796)
+mesh = SubResource("Wheel")
+
+[node name="RearLeftWheel" type="MeshInstance3D" parent="."]
+position = Vector3(-0.71, 0.29, 0.98)
+rotation = Vector3(0, 0, 1.570796)
+mesh = SubResource("Wheel")
+
+[node name="RearRightWheel" type="MeshInstance3D" parent="."]
+position = Vector3(0.71, 0.29, 0.98)
+rotation = Vector3(0, 0, 1.570796)
+mesh = SubResource("Wheel")
+
+[node name="LeftHeadlight" type="MeshInstance3D" parent="."]
+position = Vector3(-0.53, 0.54, -1.51)
+mesh = SubResource("HeadlightMesh")
+
+[node name="RightHeadlight" type="MeshInstance3D" parent="."]
+position = Vector3(0.53, 0.54, -1.51)
+mesh = SubResource("HeadlightMesh")
+
+[node name="LeftTaillight" type="MeshInstance3D" parent="."]
+position = Vector3(-0.53, 0.54, 1.51)
+mesh = SubResource("TaillightMesh")
+
+[node name="RightTaillight" type="MeshInstance3D" parent="."]
+position = Vector3(0.53, 0.54, 1.51)
+mesh = SubResource("TaillightMesh")
+
+[node name="CameraArm" type="SpringArm3D" parent="."]
+position = Vector3(0, 1.46, 0)
+rotation = Vector3(-0.24, 0, 0)
+spring_length = 3.9
+margin = 0.19
+
+[node name="Camera3D" type="Camera3D" parent="CameraArm"]
+fov = 76.0

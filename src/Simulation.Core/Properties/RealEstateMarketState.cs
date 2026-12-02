@@ -42,7 +42,7 @@ public sealed class RealEstateMarketState
     {
         RequireActiveMarket(state);
         RequirePrice(basePrice, state.MoneyLedger);
-        int vacant = state.Properties.Count - state.Properties.OccupiedCount;
+        int vacant = state.Properties.ResidentialCount - state.Properties.OccupiedCount;
         int seekers = state.Population.HouseholdCount - state.Properties.OccupiedCount;
         long adjustment = (basePrice.MinorUnits / 10) * seekers.CompareTo(vacant);
         return new Money(checked(basePrice.MinorUnits + adjustment), basePrice.Currency);
@@ -66,6 +66,11 @@ public sealed class RealEstateMarketState
         if (property.OwnerId != ownerId || !property.OccupantId.IsNone)
         {
             throw new InvalidOperationException("Only the owner of a vacant unit can list it.");
+        }
+
+        if (listing.IsRental && property.Use != PropertyUse.Residential)
+        {
+            throw new InvalidOperationException("O aluguel residencial exige uma moradia pronta.");
         }
 
         RequirePrice(listing.Price, state.MoneyLedger);

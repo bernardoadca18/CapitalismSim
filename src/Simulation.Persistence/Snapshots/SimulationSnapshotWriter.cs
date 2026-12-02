@@ -21,7 +21,12 @@ public static class SimulationSnapshotWriter
     /// The snapshot schema version produced by this build.
     /// Increment when making breaking schema changes.
     /// </summary>
-    public const int CurrentFormatVersion = 10;
+    public const int CurrentFormatVersion = 15;
+    internal const int ConstructionFormatVersion = 14;
+    internal const int MediaFormatVersion = 13;
+    internal const int ProfessionsFormatVersion = 12;
+    internal const int ProvisionsFormatVersion = 11;
+    internal const int BankingFormatVersion = 10;
     internal const int RealEstateFormatVersion = 9;
     internal const int PropertiesFormatVersion = 8;
     internal const int BasicEconomyFormatVersion = 7;
@@ -38,12 +43,22 @@ public static class SimulationSnapshotWriter
         var properties = CaptureProperties(engine);
         var market = engine.State.RealEstateMarket;
         var bank = engine.State.Banking;
-        int formatVersion = (bank, market, properties, economy) switch
+        var provisions = engine.State.Provisions;
+        var professions = engine.State.Professions;
+        var media = engine.State.Media;
+        var construction = engine.State.Construction;
+        bool hasConstructionFormat = construction is not null || properties?.Any(property => property.Use != 0 || property.Improvements != 0) == true;
+        var securities = engine.State.Securities;
+        int formatVersion = securities is not null ? CurrentFormatVersion : hasConstructionFormat ? ConstructionFormatVersion
+            : (media, professions, provisions, bank, market, properties, economy) switch
         {
-            (not null, _, _, _) => CurrentFormatVersion,
-            (_, not null, _, _) => RealEstateFormatVersion,
-            (_, _, not null, _) => PropertiesFormatVersion,
-            (_, _, _, not null) => BasicEconomyFormatVersion,
+            (not null, _, _, _, _, _, _) => MediaFormatVersion,
+            (_, not null, _, _, _, _, _) => ProfessionsFormatVersion,
+            (_, _, not null, _, _, _, _) => ProvisionsFormatVersion,
+            (_, _, _, not null, _, _, _) => BankingFormatVersion,
+            (_, _, _, _, not null, _, _) => RealEstateFormatVersion,
+            (_, _, _, _, _, not null, _) => PropertiesFormatVersion,
+            (_, _, _, _, _, _, not null) => BasicEconomyFormatVersion,
             _ => BaseFormatVersion,
         };
         return new SimulationSnapshotDto
@@ -57,6 +72,17 @@ public static class SimulationSnapshotWriter
             Properties = properties,
             RealEstateMarket = market is null ? null : RealEstateSnapshot.Capture(market),
             Banking = bank is null ? null : BankingSnapshot.Capture(bank),
+            Media = media is null ? null : MediaBusinessSnapshot.Capture(media),
+            Construction = construction is null ? null : ConstructionSnapshot.Capture(construction),
+            Securities = securities is null ? null : SecuritiesSnapshot.Capture(securities),
+            Provisions = provisions?.GetBalances().OrderBy(balance => balance.HouseholdId.EntityId.Value)
+                .Select(balance => new ProvisionBalanceSnapshotDto(balance.HouseholdId.EntityId.Value, balance.Purchased, balance.Consumed))
+                .ToArray(),
+            Professions = professions is null ? null : new ProfessionWorkSnapshotDto(
+                professions.WorkerId.EntityId.Value, professions.WarehouseId.EntityId.Value, professions.CourierId.EntityId.Value,
+                economy!.UnitsAwaitingDelivery, professions.GetProgress(engine.State.Employment) is { } progress
+                    ? new WorkProgressSnapshotDto(progress.ContractId.EntityId.Value, (int)progress.Stage, progress.CargoUnits)
+                    : null),
             BasicEconomy = economy is null ? null : new BasicEconomySnapshotDto
             {
                 SellerId = economy.SellerId.EntityId.Value,
@@ -93,6 +119,8 @@ public static class SimulationSnapshotWriter
                 Name = property.Name,
                 OwnerId = property.OwnerId.Value,
                 OccupantHouseholdId = property.OccupantId.EntityId.Value,
+                Use = (int)property.Use,
+                Improvements = property.Improvements,
             })
             .ToArray();
     }

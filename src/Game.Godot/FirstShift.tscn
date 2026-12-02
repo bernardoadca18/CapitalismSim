@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://bxjbu1r3ep4yr"]
+
+[ext_resource type="Script" uid="uid://crjkfaf7tabck" path="res://FirstShift.cs" id="1"]
+
+[node name="FirstShift" type="Node3D" unique_id=978178580]
+script = ExtResource("1")

@@ -116,7 +116,8 @@ public sealed class BankingState
             var payment = balance < owed ? balance : owed;
             if (!payment.IsZero)
             {
-                ledger.Transfer(account, SettlementAccounts.ForOwner(state, BankId.EntityId), payment);
+                var destination = state.Securities?.CollectionAccount(loan.Id) ?? SettlementAccounts.ForOwner(state, BankId.EntityId);
+                ledger.Transfer(account, destination, payment);
                 due = due with { Paid = due.Paid + payment };
             }
 
@@ -127,6 +128,8 @@ public sealed class BankingState
 
             _loans[loan.Id] = due;
         }
+
+        state.Securities?.Settle(state, day);
     }
 
     internal BankingState Clone()

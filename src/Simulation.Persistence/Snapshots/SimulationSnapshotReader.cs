@@ -18,6 +18,25 @@ namespace CapitalismSim.Simulation.Persistence.Snapshots;
 /// </remarks>
 public static class SimulationSnapshotReader
 {
+    /// <summary>Constructs a fresh engine from a domain snapshot. The host registers its systems afterward.</summary>
+    public static SimulationEngine Restore(SimulationSnapshotDto snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        if (snapshot.Kernel is null)
+        {
+            throw new SnapshotFormatException("The snapshot has no kernel state.");
+        }
+
+        var engine = new SimulationEngine(new SimulationEngineOptions
+        {
+            WorldSeed = snapshot.Kernel.WorldSeed,
+            Currency = snapshot.MoneyLedger is null ? CurrencyCode.USD : new CurrencyCode(snapshot.MoneyLedger.Currency),
+        });
+
+        Apply(engine, snapshot);
+        return engine;
+    }
+
     /// <summary>
     /// Validates the snapshot's format version and applies its state onto
     /// <paramref name="engine"/>.
@@ -60,6 +79,11 @@ public static class SimulationSnapshotReader
         var properties = ReadProperties(snapshot.Properties);
         var market = RealEstateSnapshot.Read(snapshot, properties);
         var bank = BankingSnapshot.Read(snapshot, properties, market);
+        var provisions = ReadProvisions(snapshot);
+        var professions = ReadProfessions(snapshot, basicEconomy);
+        var media = MediaBusinessSnapshot.Read(snapshot);
+        var construction = ConstructionSnapshot.Read(snapshot, properties);
+        var securities = SecuritiesSnapshot.Read(snapshot, bank);
 
         // All validations passed! Now apply kernel and domain state.
         ApplyKernel(engine, snapshot.Kernel);
@@ -88,23 +112,138 @@ public static class SimulationSnapshotReader
         engine.State.Properties = properties;
         engine.State.RealEstateMarket = market;
         engine.State.Banking = bank;
+        engine.State.Provisions = provisions;
+        engine.State.Professions = professions;
+        engine.State.Media = media;
+        engine.State.Construction = construction;
+        engine.State.Securities = securities;
     }
 
     private static void ValidateFormatVersion(SimulationSnapshotDto snapshot)
     {
-        bool valid = snapshot.FormatVersion switch
+        if (snapshot.Securities is not null)
+        {
+            if (snapshot.FormatVersion != SimulationSnapshotWriter.CurrentFormatVersion)
+            {
+                throw new SnapshotFormatException("Securities require snapshot format 15.");
+            }
+
+            return;
+        }
+
+        bool hasConstructionFormat = snapshot.Construction is not null
+            || snapshot.Properties?.Any(property => property is not null && (property.Use != 0 || property.Improvements != 0)) == true;
+        if (snapshot.FormatVersion == SimulationSnapshotWriter.ConstructionFormatVersion && hasConstructionFormat)
+        {
+            return;
+        }
+
+        if (hasConstructionFormat)
+        {
+            throw new SnapshotFormatException("This property or construction data requires snapshot format 14.");
+        }
+
+        if ((snapshot.FormatVersion == SimulationSnapshotWriter.MediaFormatVersion && snapshot.Media is not null)
+            || (snapshot.FormatVersion == SimulationSnapshotWriter.ProfessionsFormatVersion && snapshot.Media is null && snapshot.Professions is not null)
+            || (snapshot.FormatVersion == SimulationSnapshotWriter.ProvisionsFormatVersion && snapshot.Media is null && snapshot.Professions is null
+                && snapshot.Provisions is { Count: > 0 }))
+        {
+            return;
+        }
+
+        bool valid = snapshot.Media is null && snapshot.Provisions is null && snapshot.Professions is null && snapshot.FormatVersion switch
         {
             SimulationSnapshotWriter.BaseFormatVersion => snapshot.BasicEconomy is null && snapshot.Properties is null && snapshot.RealEstateMarket is null && snapshot.Banking is null,
             SimulationSnapshotWriter.BasicEconomyFormatVersion => snapshot.BasicEconomy is not null && snapshot.Properties is null && snapshot.RealEstateMarket is null && snapshot.Banking is null,
             SimulationSnapshotWriter.PropertiesFormatVersion => snapshot.Properties is { Count: > 0 } && snapshot.RealEstateMarket is null && snapshot.Banking is null,
             SimulationSnapshotWriter.RealEstateFormatVersion => snapshot.RealEstateMarket is not null && snapshot.Banking is null,
-            SimulationSnapshotWriter.CurrentFormatVersion => snapshot.Banking is not null,
+            SimulationSnapshotWriter.BankingFormatVersion => snapshot.Banking is not null,
             _ => false,
         };
         if (!valid)
         {
             throw new SnapshotFormatException($"Snapshot format version {snapshot.FormatVersion} does not match its domain sections.");
         }
+    }
+
+    private static ProfessionWork? ReadProfessions(SimulationSnapshotDto snapshot, BasicEconomyState? economy)
+    {
+        if (snapshot.Professions is not { } entry)
+        {
+            return null;
+        }
+
+        if (economy is null || snapshot.Population is null || snapshot.Companies is null || snapshot.Employment is null
+            || !snapshot.Population.Individuals.Any(person => person.PersonId == entry.WorkerId)
+            || entry.WarehousePositionId == entry.CourierPositionId
+            || entry.UnitsAwaitingDelivery < 0 || entry.UnitsAwaitingDelivery > economy.AvailableStock)
+        {
+            throw new SnapshotFormatException("Playable shifts must reference a worker, two jobs and valid warehouse stock.");
+        }
+
+        long sellerId = economy.SellerId.EntityId.Value;
+        var dailyPositions = snapshot.Companies.JobPositions.Where(position => position.CompanyId == sellerId && position.PayIntervalDays == 1);
+        if (!dailyPositions.Any(position => position.JobPositionId == entry.WarehousePositionId)
+            || !dailyPositions.Any(position => position.JobPositionId == entry.CourierPositionId))
+        {
+            throw new SnapshotFormatException("Playable shifts must use daily positions at the market company.");
+        }
+
+        var work = new ProfessionWork(new PersonId(new EntityId(entry.WorkerId)),
+            new JobPositionId(new EntityId(entry.WarehousePositionId)), new JobPositionId(new EntityId(entry.CourierPositionId)));
+        if (entry.Progress is { } progress)
+        {
+            var contract = snapshot.Employment.Contracts.FirstOrDefault(contract => contract.EmploymentContractId == progress.ContractId);
+            var stage = (WorkStage)progress.Stage;
+            bool validProgress = contract is { EndDayIndex: -1 } && contract.PersonId == entry.WorkerId && stage switch
+            {
+                WorkStage.CarryingInputs => contract.JobPositionId == entry.WarehousePositionId && progress.CargoUnits == 0,
+                WorkStage.CarryingGoods => contract.JobPositionId == entry.CourierPositionId && progress.CargoUnits > 0
+                    && progress.CargoUnits <= ProfessionWork.BatchSize && progress.CargoUnits <= entry.UnitsAwaitingDelivery,
+                WorkStage.ReadyForPayroll => (contract.JobPositionId == entry.WarehousePositionId || contract.JobPositionId == entry.CourierPositionId)
+                    && progress.CargoUnits == 0,
+                _ => false,
+            };
+            if (!validProgress)
+            {
+                throw new SnapshotFormatException("Work progress does not match the active contract or warehouse stock.");
+            }
+
+            work.Restore(new WorkProgress(new EmploymentContractId(new EntityId(progress.ContractId)), stage, progress.CargoUnits));
+        }
+
+        economy.RestoreDeliveryStock(entry.UnitsAwaitingDelivery);
+        return work;
+    }
+
+    private static HouseholdProvisions? ReadProvisions(SimulationSnapshotDto snapshot)
+    {
+        if (snapshot.Provisions is not { } entries)
+        {
+            return null;
+        }
+
+        if (snapshot.BasicEconomy is null || snapshot.Population is null)
+        {
+            throw new SnapshotFormatException("Household provisions require a population and a goods market.");
+        }
+
+        var households = snapshot.Population.Households.Select(household => household.HouseholdId).ToHashSet();
+        long remainingSales = snapshot.BasicEconomy.UnitsSold;
+        var provisions = new HouseholdProvisions();
+        foreach (var entry in entries)
+        {
+            if (entry is null || !households.Remove(entry.HouseholdId) || entry.Purchased < 0
+                || entry.Purchased > remainingSales || entry.Consumed < 0 || entry.Consumed > entry.Purchased)
+            {
+                throw new SnapshotFormatException("Provisions contain invalid quantities or household references.");
+            }
+
+            remainingSales -= entry.Purchased;
+            provisions.Restore(new ProvisionBalance(new HouseholdId(new EntityId(entry.HouseholdId)), entry.Purchased, entry.Consumed));
+        }
+
+        return provisions;
     }
 
     private static PropertiesState ReadProperties(IReadOnlyList<ResidentialPropertySnapshotDto>? entries)
@@ -116,7 +255,11 @@ public static class SimulationSnapshotReader
             {
                 properties.Restore(new ResidentialProperty(
                     new PropertyId(new EntityId(entry.PropertyId)), entry.Name,
-                    new EntityId(entry.OwnerId), new HouseholdId(new EntityId(entry.OccupantHouseholdId))));
+                    new EntityId(entry.OwnerId), new HouseholdId(new EntityId(entry.OccupantHouseholdId)))
+                {
+                    Use = (PropertyUse)entry.Use,
+                    Improvements = entry.Improvements,
+                });
             }
         }
 
@@ -766,6 +909,13 @@ public static class SimulationSnapshotReader
                 if (string.IsNullOrWhiteSpace(property.Name))
                 {
                     throw new SnapshotFormatException($"Property {property.PropertyId} has no name.");
+                }
+
+                if (!Enum.IsDefined((PropertyUse)property.Use) || property.Improvements < 0
+                    || (property.Use != (int)PropertyUse.Residential && property.OccupantHouseholdId != 0)
+                    || (property.Use == (int)PropertyUse.VacantLot && property.Improvements != 0))
+                {
+                    throw new SnapshotFormatException($"Property {property.PropertyId} has an invalid use, occupant or improvement level.");
                 }
 
                 if (!personIds.Contains(property.OwnerId) && !companyIds.Contains(property.OwnerId))

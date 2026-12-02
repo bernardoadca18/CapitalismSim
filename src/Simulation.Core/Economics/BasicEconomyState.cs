@@ -4,7 +4,7 @@ namespace CapitalismSim.Simulation.Core.Economics;
 
 /// <summary>
 /// A single producer converts one unit of input into one essential good.
-/// Units sold are consumed immediately by the purchasing household.
+/// Produced units enter retail stock or wait for delivery by a courier.
 /// </summary>
 public sealed class BasicEconomyState
 {
@@ -20,9 +20,10 @@ public sealed class BasicEconomyState
     public long UnitsSold { get; private set; }
     public Money Revenue { get; private set; }
     public Money UnitPrice { get; private set; }
+    public long UnitsAwaitingDelivery { get; private set; }
 
     public long RemainingInputs => InitialInputs - UnitsProduced;
-    public long AvailableStock => UnitsProduced - UnitsSold;
+    public long AvailableStock => UnitsProduced - UnitsSold - UnitsAwaitingDelivery;
     public long UnmetDemand => UnitsDemanded - UnitsSold;
 
     internal BasicEconomyState(
@@ -78,6 +79,27 @@ public sealed class BasicEconomyState
     {
         UnitsProduced += Math.Min(RemainingInputs, DailyProductionLimit);
     }
+
+    internal int ProduceForDelivery(int requested)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(requested);
+        int count = (int)Math.Min(RemainingInputs, requested);
+        UnitsProduced += count;
+        UnitsAwaitingDelivery += count;
+        return count;
+    }
+
+    internal void ReleaseDelivery(int quantity)
+    {
+        if (quantity <= 0 || quantity > UnitsAwaitingDelivery)
+        {
+            throw new InvalidOperationException("A carga disponível mudou. Confira a expedição.");
+        }
+
+        UnitsAwaitingDelivery -= quantity;
+    }
+
+    internal void RestoreDeliveryStock(long quantity) => UnitsAwaitingDelivery = quantity;
 
     internal int Buy(int requested, AccountId buyer, AccountId treasury, MoneyLedger ledger)
     {

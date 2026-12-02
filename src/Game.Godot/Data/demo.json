@@ -1,0 +1,265 @@
+{
+  "FormatVersion": 10,
+  "Kernel": {
+    "WorldSeed": 123456,
+    "CurrentInstantSeconds": 2505600,
+    "NextEntityId": 25,
+    "NextEventSequenceNumber": 1
+  },
+  "Population": {
+    "Individuals": [
+      {
+        "PersonId": 3,
+        "HouseholdId": 1,
+        "BirthDayIndex": -6570,
+        "PersonalAccountId": 4
+      },
+      {
+        "PersonId": 7,
+        "HouseholdId": 5,
+        "BirthDayIndex": -6935,
+        "PersonalAccountId": 8
+      }
+    ],
+    "Households": [
+      {
+        "HouseholdId": 1,
+        "AccountId": 2,
+        "MemberIds": [
+          3
+        ]
+      },
+      {
+        "HouseholdId": 5,
+        "AccountId": 6,
+        "MemberIds": [
+          7
+        ]
+      }
+    ],
+    "Cohorts": [],
+    "HouseholdNeeds": [
+      {
+        "HouseholdId": 1,
+        "DailyEssentialCostPerMember": 2500,
+        "DailyHousingCost": 4000,
+        "DailyUtilitiesCost": 500,
+        "ConsecutiveShortfallDays": 0,
+        "CumulativeShortfall": 0
+      },
+      {
+        "HouseholdId": 5,
+        "DailyEssentialCostPerMember": 2500,
+        "DailyHousingCost": 4000,
+        "DailyUtilitiesCost": 500,
+        "ConsecutiveShortfallDays": 0,
+        "CumulativeShortfall": 0
+      }
+    ]
+  },
+  "MoneyLedger": {
+    "Currency": "USD",
+    "Accounts": [
+      {
+        "AccountId": 2,
+        "OwnerId": 1,
+        "BalanceMinorUnits": 213000
+      },
+      {
+        "AccountId": 4,
+        "OwnerId": 3,
+        "BalanceMinorUnits": 220000
+      },
+      {
+        "AccountId": 6,
+        "OwnerId": 5,
+        "BalanceMinorUnits": 213000
+      },
+      {
+        "AccountId": 8,
+        "OwnerId": 7,
+        "BalanceMinorUnits": 0
+      },
+      {
+        "AccountId": 10,
+        "OwnerId": 9,
+        "BalanceMinorUnits": 10250000
+      },
+      {
+        "AccountId": 21,
+        "OwnerId": 20,
+        "BalanceMinorUnits": 1625000
+      },
+      {
+        "AccountId": 22,
+        "OwnerId": 3,
+        "BalanceMinorUnits": 50000
+      }
+    ],
+    "TotalExternalCredits": 12600000,
+    "TotalExternalDebits": 29000
+  },
+  "Companies": {
+    "Companies": [
+      {
+        "CompanyId": 9,
+        "Name": "Company-0",
+        "TreasuryAccountId": 10
+      },
+      {
+        "CompanyId": 20,
+        "Name": "Community Bank",
+        "TreasuryAccountId": 21
+      }
+    ],
+    "JobPositions": [
+      {
+        "JobPositionId": 11,
+        "CompanyId": 9,
+        "JobRoleCode": "general-worker",
+        "PayAmountMinorUnits": 400000,
+        "PayIntervalDays": 30,
+        "Currency": "USD"
+      },
+      {
+        "JobPositionId": 12,
+        "CompanyId": 9,
+        "JobRoleCode": "general-worker",
+        "PayAmountMinorUnits": 450000,
+        "PayIntervalDays": 30,
+        "Currency": "USD"
+      }
+    ]
+  },
+  "Employment": {
+    "Contracts": [
+      {
+        "EmploymentContractId": 13,
+        "PersonId": 3,
+        "CompanyId": 9,
+        "JobPositionId": 11,
+        "StartDayIndex": 0,
+        "EndDayIndex": -1,
+        "PayAmountMinorUnits": 400000,
+        "PayIntervalDays": 30,
+        "Currency": "USD"
+      },
+      {
+        "EmploymentContractId": 14,
+        "PersonId": 7,
+        "CompanyId": 9,
+        "JobPositionId": 12,
+        "StartDayIndex": 0,
+        "EndDayIndex": -1,
+        "PayAmountMinorUnits": 450000,
+        "PayIntervalDays": 30,
+        "Currency": "USD"
+      }
+    ],
+    "PayrollStates": [
+      {
+        "EmploymentContractId": 13,
+        "AccruedUnpaidWagesMinorUnits": 0,
+        "ConsecutiveMissedPayPeriods": 0,
+        "NextPayDayIndex": 30
+      },
+      {
+        "EmploymentContractId": 14,
+        "AccruedUnpaidWagesMinorUnits": 0,
+        "ConsecutiveMissedPayPeriods": 0,
+        "NextPayDayIndex": 30
+      }
+    ]
+  },
+  "BasicEconomy": {
+    "SellerId": 9,
+    "InitialInputs": 720,
+    "DailyProductionLimit": 2,
+    "UnitPriceMinorUnits": 2500,
+    "UnitsProduced": 58,
+    "UnitsDemanded": 58,
+    "UnitsSold": 58,
+    "RevenueMinorUnits": 145000
+  },
+  "Properties": [
+    {
+      "PropertyId": 15,
+      "Name": "Oak House",
+      "OwnerId": 3,
+      "OccupantHouseholdId": 0
+    },
+    {
+      "PropertyId": 16,
+      "Name": "Mill Apartment",
+      "OwnerId": 3,
+      "OccupantHouseholdId": 1
+    },
+    {
+      "PropertyId": 17,
+      "Name": "Station Apartment",
+      "OwnerId": 9,
+      "OccupantHouseholdId": 5
+    },
+    {
+      "PropertyId": 18,
+      "Name": "Maple Flat",
+      "OwnerId": 9,
+      "OccupantHouseholdId": 0
+    }
+  ],
+  "RealEstateMarket": {
+    "SalesCount": 2,
+    "SalesValueMinorUnits": 585000,
+    "Listings": [],
+    "Leases": [
+      {
+        "Id": 19,
+        "PropertyId": 17,
+        "LandlordId": 9,
+        "TenantHouseholdId": 5,
+        "RentMinorUnits": 81000,
+        "StartDay": 0,
+        "IntervalDays": 30,
+        "Periods": 12,
+        "NextDueDay": 30,
+        "ArrearsMinorUnits": 0,
+        "PaidMinorUnits": 0
+      }
+    ]
+  },
+  "Banking": {
+    "BankId": 20,
+    "Savings": [
+      {
+        "OwnerId": 3,
+        "AccountId": 22
+      }
+    ],
+    "Loans": [
+      {
+        "Id": 23,
+        "BorrowerId": 3,
+        "CollateralId": 16,
+        "PrincipalMinorUnits": 315000,
+        "InterestBasisPoints": 500,
+        "StartDay": 0,
+        "IntervalDays": 30,
+        "Installments": 12,
+        "BilledInstallments": 0,
+        "PaidMinorUnits": 0
+      },
+      {
+        "Id": 24,
+        "BorrowerId": 9,
+        "CollateralId": 0,
+        "PrincipalMinorUnits": 60000,
+        "InterestBasisPoints": 400,
+        "StartDay": 0,
+        "IntervalDays": 30,
+        "Installments": 6,
+        "BilledInstallments": 0,
+        "PaidMinorUnits": 0
+      }
+    ]
+  }
+}
