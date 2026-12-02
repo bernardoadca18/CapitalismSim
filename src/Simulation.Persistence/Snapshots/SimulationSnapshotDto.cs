@@ -23,7 +23,7 @@ namespace CapitalismSim.Simulation.Persistence.Snapshots;
 /// </remarks>
 public sealed record SimulationSnapshotDto
 {
-    /// <summary>Format version 6 for earlier scenarios or 7 for the basic economy.</summary>
+    /// <summary>Formats 6 through 10 distinguish the base domains, basic economy, properties, real estate, and banking.</summary>
     public required int FormatVersion { get; init; }
 
     /// <summary>The kernel state (world seed, clock, entity allocator, event bus).</summary>
@@ -44,6 +44,23 @@ public sealed record SimulationSnapshotDto
     /// <summary>The producer, inventories, market price, and cumulative sales (Phase 4).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public BasicEconomySnapshotDto? BasicEconomy { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<ResidentialPropertySnapshotDto>? Properties { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public RealEstateMarketSnapshotDto? RealEstateMarket { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public BankingSnapshotDto? Banking { get; init; }
+}
+
+public sealed record ResidentialPropertySnapshotDto
+{
+    public required long PropertyId { get; init; }
+    public required string Name { get; init; }
+    public required long OwnerId { get; init; }
+    public required long OccupantHouseholdId { get; init; }
 }
 
 public sealed record BasicEconomySnapshotDto

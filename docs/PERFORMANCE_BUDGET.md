@@ -34,22 +34,45 @@ Run them with:
 dotnet run --project src/Simulation.Benchmarks -c Release
 ```
 
-## Future benchmark scenarios (not implemented, for context)
+## Phase 8 integrated workloads
 
-As real domains are added, this document should grow scenario-level
-baselines roughly like:
+Run one workload from the repository root:
 
-```text
-small simulation:   a handful of entities/systems, single city
-medium simulation:  thousands of entities, one country
-large simulation:   population-scale, aggregated where needed (see
-                    SIMULATION_MODEL.md's LOD philosophy)
-stress simulation:  worst-case cadence overlap, maximum entity churn
+```bash
+dotnet run --project src/Simulation.Headless -c Release -- \
+  --phase8 --profile regional --seed 123456 --duration-days 365
 ```
 
-None of these scenarios exist yet because the domains that would define
-"an entity" in this sense (people, companies, properties) don't exist
-yet. Defining them now would be speculative.
+Reference readings use the Release build on Windows x64 with .NET SDK
+10.0.401 and an AMD Ryzen 5 4500. Advance time and allocations cover
+logical ticks and stress inputs. Managed heap is process-wide after a
+collection. Snapshot size is the actual version 10 JSON file. MB uses
+decimal units.
+
+| Profile | Days | Detailed / aggregate residents | Advance | Allocated | Managed heap | Save |
+|---|---:|---:|---:|---:|---:|---:|
+| `local` | 365 | 12 / 0 | 50 ms | 2.50 MB | 0.30 MB | 0.035 MB |
+| `regional` | 365 | 2,048 / 0 | 956 ms | 367.28 MB | 4.34 MB | 5.26 MB |
+| `population` | 730 | 256 / 10,240,000 | 580 ms | 103.41 MB | 0.98 MB | 0.94 MB |
+| `churn` | 1,095 | 512 / 320,000 | 879 ms | 336.83 MB | 1.59 MB | 2.06 MB |
+
+The population profile stores 10.24 million people in 1,024 cohorts.
+Individual transactions occur in the detailed population. The churn
+profile retained 2,304 terminated contracts and 512 active contracts,
+with recurring payroll, rent and debt schedules in the same run.
+
+Use these initial investigation thresholds for repeatable regressions
+on the reference machine:
+
+| Profile | Advance | Allocated | Managed heap | Save |
+|---|---:|---:|---:|---:|
+| `local` | 200 ms | 8 MB | 1 MB | 0.25 MB |
+| `regional` | 3,000 ms | 750 MB | 16 MB | 12 MB |
+| `population` | 2,000 ms | 250 MB | 4 MB | 2 MB |
+| `churn` | 3,000 ms | 750 MB | 8 MB | 5 MB |
+
+Repeat samples under the same conditions before treating a threshold
+crossing as a regression. CI checks correctness and reproducibility.
 
 ## How to measure a regression
 

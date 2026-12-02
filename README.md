@@ -13,7 +13,7 @@ markets all affect each other through one shared, deterministic
 simulation. A future Godot .NET frontend will visualize that simulation —
 it does not exist yet, and nothing in this repository depends on it.
 
-## Current state through Phase 4
+## Current state through Phase 8
 
 See [`docs/ROADMAP.md`](docs/ROADMAP.md) for the completed milestones:
 
@@ -31,6 +31,14 @@ See [`docs/ROADMAP.md`](docs/ROADMAP.md) for the completed milestones:
   employment contracts, hiring, termination, payroll and wage arrears.
 - **Phase 4 — Basic economy**: production from finite inputs, household
   purchases, market pricing, and company sales revenue.
+- **Phase 5 — Fundamental properties**: residential units with stable
+  identity, title held by people or companies, and household occupancy.
+- **Phase 6 — Real estate market**: listings, cash purchases, fixed-term
+  leases, scheduled rent, and arrears.
+- **Phase 7 — Banking and credit**: separate savings accounts, funded
+  loans, mortgages, and scheduled payments with arrears.
+- **Phase 8 — Headless consolidation**: integrated workloads for
+  economic shocks, population scale, and repeated employment turnover.
 
 **Godot is not integrated.** It will not be until Phase 9. See
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
@@ -80,7 +88,7 @@ The simulation runs entirely without any engine or graphical frontend:
 
 ```bash
 dotnet run --project src/Simulation.Headless -c Release -- \
-  --phase4 --seed 123456 \
+  --phase7 --seed 123456 \
   --duration-days 365
 ```
 
@@ -89,22 +97,37 @@ Other options:
 ```bash
 # Verify that two runs with the same seed produce the same fingerprint.
 dotnet run --project src/Simulation.Headless -c Release -- \
-  --phase4 --seed 123456 --duration-days 365 --verify-determinism
+  --phase7 --seed 123456 --duration-days 365 --verify-determinism
 
 # Compare a continuous run with one that saves and resumes.
 dotnet run --project src/Simulation.Headless -c Release -- \
-  --phase4 --seed 123456 --duration-days 365 --verify-save-load
+  --phase7 --seed 123456 --duration-days 365 --verify-save-load
 
-# Save a Phase 4 snapshot after advancing.
+# Save a Phase 7 snapshot after advancing.
 dotnet run --project src/Simulation.Headless -c Release -- \
-  --phase4 --seed 123456 --duration-days 180 --save /tmp/mysave.json
+  --phase7 --seed 123456 --duration-days 180 --save /tmp/mysave.json
 
 # Resume from a snapshot and keep advancing.
 dotnet run --project src/Simulation.Headless -c Release -- \
-  --phase4 --load /tmp/mysave.json --duration-days 185
+  --phase7 --load /tmp/mysave.json --duration-days 185
 ```
 
 Run `--help` for the full option list.
+
+## Run an integrated stress workload
+
+```bash
+dotnet run --project src/Simulation.Headless -c Release -- \
+  --phase8 --profile population --seed 123456 --duration-days 730
+```
+
+Select `local`, `regional`, `population`, or `churn`. Each profile runs
+the same payroll, credit, housing, production and consumption systems.
+The CLI reports workload size, arrears, timing, managed memory, and
+snapshot size. Use `--verify-determinism` or `--verify-save-load` to
+compare runs. To resume a manually saved stress scenario, pass
+`--phase8 --load <path>` with the remaining days. The snapshot determines
+the workload size. See [Performance budget](docs/PERFORMANCE_BUDGET.md).
 
 ## Run the benchmarks
 
@@ -122,9 +145,8 @@ bash scripts/verify.sh
 ```
 
 Runs restore, the Release build and test suite, and headless checks through
-Phase 4. The Phase 3 and Phase 4 checks cover a simulated year,
-determinism, and JSON save/load equivalence. CI runs the same script
-with a TRX test logger.
+Phase 8. The script includes one-year headless runs, determinism, and
+JSON save/load equivalence. CI runs the same script with a TRX test logger.
 
 ## Documentation index
 
@@ -144,7 +166,5 @@ with a TRX test logger.
 
 ## Roadmap (summary)
 
-Phases 0–4 are complete. Phase 5 adds fundamental properties.
-The headless roadmap continues through Phase 8, followed by the first Godot
-integration in Phase 9. See
+Phases 0–8 are complete. Phase 9 is the first Godot integration. See
 [`docs/ROADMAP.md`](docs/ROADMAP.md) for details.

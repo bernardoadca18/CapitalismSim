@@ -2,7 +2,8 @@
 
 The simulation combines the kernel introduced in Phase 1 with
 population and money from Phase 2, companies and employment from
-Phase 3, and the basic economy from Phase 4.
+Phase 3, the basic economy from Phase 4, residential property from
+Phase 5, the real estate market from Phase 6, and banking from Phase 7.
 
 ## Kernel concepts (implemented)
 
@@ -70,8 +71,69 @@ Phase 3, and the basic economy from Phase 4.
   rises by 250. Surplus supply lowers it by 250. The bounds are 1,250 and
   5,000. Requested units include needs that households cannot afford.
 
+## Residential properties
+
+- Each residential unit has a stable `PropertyId` issued by the world
+  allocator, a name, a titleholder, and optional household occupancy.
+  Title can be held by a person or company already in the simulation.
+- Each unit houses at most one household, and each household has at most
+  one residence. Moving into a vacant unit releases the old one. A
+  rejected move preserves both residences. Vacating changes occupancy
+  and leaves title intact.
+- An administrative title assignment preserves the property ID and
+  occupancy. Listings and active leases reserve the unit for handling by
+  the market, including during restoration.
+- Every registered unit survives a save. The physical representation
+  can later be loaded or unloaded while retaining the same property ID.
+
+## Real estate market
+
+- The owner of a vacant unit can offer it for sale or lease and can
+  withdraw the offer. A quote applies a 10% premium when households
+  without a residence outnumber vacant units or a 10% discount when
+  vacant units are more numerous, rounded in minor units. The owner
+  chooses the asking price, which stays fixed for the listing.
+- A purchase transfers the asking price between the buyer and seller
+  settlement accounts and changes title. Insufficient funds leave the
+  balances, title, and offer available for retry.
+- A fixed-term lease moves the household into the unit and starts a rent
+  schedule with a defined amount, cadence and number of instalments.
+  After payroll, the rent system collects what is available from the
+  shared household balance and member contributions. Unpaid amounts
+  stay as arrears. Older leases have priority by ID.
+- The last scheduled charge ends the lease and releases the property.
+  The final balance remains payable to the original landlord even after
+  the household moves. An occupied unit satisfies the housing need.
+  Households without a residence record a housing shortfall. The market
+  uses rent transfers to represent housing expenses, with the existing
+  external debits retained for utilities.
+
+## Banking, credit, and debt
+
+- One company acts as the bank. Each eligible person or company may
+  open a savings account with its own ledger balance. Deposits and
+  withdrawals transfer funds between the customer's ordinary account
+  and savings. The bank lends from its company treasury.
+- The bank can disburse an unsecured loan to a customer account. For a
+  mortgage, it pays the full asking price directly to the seller. The
+  buyer receives title, and the property secures the loan. A pledged
+  unit can be occupied or rented. Transferring its title or listing it
+  for sale requires settling the loan first.
+- A loan uses integer minor units and fixed simple interest over the
+  full term. Interest in basis points is calculated on the original
+  principal and rounded down. The total is split across instalments,
+  distributing rounding remainders to the earliest ones. Payments
+  reduce interest first and then principal.
+- The daily schedule runs payroll, debt service, rent, production and
+  consumption in that order when all domains are enabled. Debts are
+  serviced by ID from the borrower's ordinary account. Unpaid billed
+  amounts become arrears and can be repaid as funds arrive, including
+  after the final due date. Repayment releases the lien at zero balance.
+  Balances stay nonnegative, and all disbursements and repayments are
+  ledger transfers.
+
 ## Future domains
 
-Fundamental properties come next. The game design and roadmap cover
-later domains including banking, expanded markets, transportation, and
+Headless consolidation and stress testing come next. The game design
+and roadmap cover later domains including expanded markets, transportation, and
 jurisdictions. See [Game design](GAME_DESIGN.md) and [Roadmap](ROADMAP.md).

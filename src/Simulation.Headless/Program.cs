@@ -11,7 +11,12 @@ try
 {
     HeadlessOptions options = HeadlessOptions.Parse(args);
 
-    if (options.Phase3 || options.Phase4)
+    if (options.Phase8)
+    {
+        return Phase8Runner.Run(options);
+    }
+
+    if (options.Phase3 || options.Phase4 || options.Phase5 || options.Phase6 || options.Phase7)
     {
         if (options.VerifyDeterminism)
         {
@@ -171,13 +176,27 @@ static int RunPhase2(HeadlessOptions options)
     return 0;
 }
 
-static Phase3Scenario CreateDomainScenario(HeadlessOptions options) => options.Phase4
-    ? Phase3Scenario.CreateWithBasicEconomy(options.Seed)
-    : Phase3Scenario.Create(options.Seed);
+static int GetDomainPhase(HeadlessOptions options) => options switch
+{
+    { Phase7: true } => 7,
+    { Phase6: true } => 6,
+    { Phase5: true } => 5,
+    { Phase4: true } => 4,
+    _ => 3,
+};
+
+static Phase3Scenario CreateDomainScenario(HeadlessOptions options) => GetDomainPhase(options) switch
+{
+    7 => Phase3Scenario.CreateWithBanking(options.Seed),
+    6 => Phase3Scenario.CreateWithRealEstateMarket(options.Seed),
+    5 => Phase3Scenario.CreateWithProperties(options.Seed),
+    4 => Phase3Scenario.CreateWithBasicEconomy(options.Seed),
+    _ => Phase3Scenario.Create(options.Seed),
+};
 
 static int RunDomainScenario(HeadlessOptions options)
 {
-    int phase = options.Phase4 ? 4 : 3;
+    int phase = GetDomainPhase(options);
     Console.WriteLine($"=== Phase {phase} Scenario ===");
     Console.WriteLine($"Duration: {options.DurationDays} days");
 
@@ -187,7 +206,15 @@ static int RunDomainScenario(HeadlessOptions options)
         Console.WriteLine($"Loading snapshot from: {options.LoadPath}");
         var store = new JsonFileSimulationSnapshotStore();
         var snapshot = store.Load(options.LoadPath);
-        if (options.Phase4 != (snapshot.BasicEconomy is not null))
+        int snapshotPhase = snapshot switch
+        {
+            { Banking: not null } => 7,
+            { RealEstateMarket: not null } => 6,
+            { Properties: not null } => 5,
+            { BasicEconomy: not null } => 4,
+            _ => 3,
+        };
+        if (phase != snapshotPhase)
         {
             throw new SnapshotFormatException($"The snapshot does not match the selected Phase {phase} scenario.");
         }
@@ -262,6 +289,42 @@ static int RunDomainScenario(HeadlessOptions options)
         Console.WriteLine($"  Sales revenue (minor units): {economy.Revenue.MinorUnits}");
     }
 
+    var properties = scenario.Engine.State.Properties;
+    if (properties.Count > 0)
+    {
+        Console.WriteLine($"  Properties: {properties.Count} ({properties.OccupiedCount} occupied)");
+        foreach (var property in properties.GetAllProperties().OrderBy(property => property.Id.EntityId.Value))
+        {
+            string occupancy = property.OccupantId.IsNone ? "vacant" : $"household #{property.OccupantId.EntityId.Value}";
+            Console.WriteLine($"    #{property.Id.EntityId.Value} {property.Name}, owner #{property.OwnerId.Value}, {occupancy}");
+        }
+    }
+
+    if (scenario.Engine.State.RealEstateMarket is { } market)
+    {
+        Console.WriteLine($"  Property sales: {market.SalesCount} ({market.SalesValueMinorUnits} minor units)");
+        Console.WriteLine($"  Open listings: {market.GetListings().Count()}");
+        foreach (var lease in market.GetLeases().OrderBy(lease => lease.Id.Value))
+        {
+            string leaseStatus = lease.IsActive ? $"due day {lease.NextDueDay}" : "expired";
+            Console.WriteLine($"    Lease #{lease.Id.Value} on property #{lease.PropertyId.EntityId.Value}: {leaseStatus}, paid {lease.Paid.MinorUnits}, arrears {lease.Arrears.MinorUnits} (minor units)");
+        }
+    }
+
+    if (scenario.Engine.State.Banking is { } bank)
+    {
+        var ledger = scenario.Engine.State.MoneyLedger;
+        var savings = bank.GetSavingsAccounts().Sum(account => ledger.GetBalance(account.AccountId).MinorUnits);
+        var treasury = scenario.Engine.State.Companies.GetCompany(bank.BankId)!.TreasuryAccountId;
+        Console.WriteLine($"  Bank treasury (minor units): {ledger.GetBalance(treasury).MinorUnits}");
+        Console.WriteLine($"  Savings held separately (minor units): {savings}");
+        foreach (var loan in bank.GetLoans().OrderBy(loan => loan.Id.Value))
+        {
+            string kind = loan.CollateralId.IsNone ? "Loan" : $"Mortgage on property #{loan.CollateralId.EntityId.Value}";
+            Console.WriteLine($"    {kind} #{loan.Id.Value}: principal {loan.Principal.MinorUnits}, interest {loan.TotalInterest.MinorUnits}, paid {loan.Paid.MinorUnits}, arrears {loan.Arrears.MinorUnits}, remaining {loan.RemainingBalance.MinorUnits} (minor units)");
+        }
+    }
+
     Console.WriteLine($"  Total wage arrears: {summary.TotalUnpaidWages}");
     Console.WriteLine($"  Contracts in arrears: {summary.ContractsInArrears}");
     Console.WriteLine($"  Supply accounting valid: {summary.SupplyAccountingValid}");
@@ -291,7 +354,7 @@ static int RunDomainScenario(HeadlessOptions options)
 
 static int RunDomainScenarioVerifyDeterminism(HeadlessOptions options)
 {
-    int phase = options.Phase4 ? 4 : 3;
+    int phase = GetDomainPhase(options);
     Console.WriteLine($"=== Phase {phase} Determinism Check ===");
     Console.WriteLine($"Seed: {options.Seed}");
     Console.WriteLine($"Duration: {options.DurationDays} days");
@@ -321,7 +384,7 @@ static int RunDomainScenarioVerifyDeterminism(HeadlessOptions options)
 
 static int RunDomainScenarioVerifySaveLoad(HeadlessOptions options)
 {
-    int phase = options.Phase4 ? 4 : 3;
+    int phase = GetDomainPhase(options);
     Console.WriteLine($"=== Phase {phase} Save/Load Verification ===");
     Console.WriteLine($"Seed: {options.Seed}");
     Console.WriteLine($"Duration: {options.DurationDays} days");

@@ -1,4 +1,5 @@
 using System.Globalization;
+using CapitalismSim.Simulation.Headless.Scenarios;
 
 namespace CapitalismSim.Simulation.Headless.Cli;
 
@@ -25,6 +26,11 @@ public sealed class HeadlessOptions
 
     public bool Phase3 { get; init; }
     public bool Phase4 { get; init; }
+    public bool Phase5 { get; init; }
+    public bool Phase6 { get; init; }
+    public bool Phase7 { get; init; }
+    public bool Phase8 { get; init; }
+    public StressProfile StressProfile { get; init; }
 
     public static HeadlessOptions Parse(string[] args)
     {
@@ -37,6 +43,11 @@ public sealed class HeadlessOptions
         bool phase2 = false;
         bool phase3 = false;
         bool phase4 = false;
+        bool phase5 = false;
+        bool phase6 = false;
+        bool phase7 = false;
+        bool phase8 = false;
+        StressProfile? stressProfile = null;
 
         for (int i = 0; i < args.Length; i++)
         {
@@ -71,6 +82,29 @@ public sealed class HeadlessOptions
                 case "--phase4":
                     phase4 = true;
                     break;
+
+                case "--phase5":
+                    phase5 = true;
+                    break;
+                case "--phase6":
+                    phase6 = true;
+                    break;
+                case "--phase7":
+                    phase7 = true;
+                    break;
+                case "--phase8":
+                    phase8 = true;
+                    break;
+                case "--profile":
+                    stressProfile = RequireValue(args, ref i, "--profile") switch
+                    {
+                        "local" => StressProfile.Local,
+                        "regional" => StressProfile.Regional,
+                        "population" => StressProfile.Population,
+                        "churn" => StressProfile.Churn,
+                        _ => throw new ArgumentException("--profile must be local, regional, population, or churn."),
+                    };
+                    break;
                 case "--help":
                 case "-h":
                     PrintUsage();
@@ -91,6 +125,46 @@ public sealed class HeadlessOptions
             throw new ArgumentException("--phase4 cannot be combined with another scenario.");
         }
 
+        if (phase5 && (phase2 || phase3 || phase4))
+        {
+            throw new ArgumentException("--phase5 cannot be combined with another scenario.");
+        }
+
+        if (phase6 && (phase2 || phase3 || phase4 || phase5))
+        {
+            throw new ArgumentException("--phase6 cannot be combined with another scenario.");
+        }
+
+        if (phase7 && (phase2 || phase3 || phase4 || phase5 || phase6))
+        {
+            throw new ArgumentException("--phase7 cannot be combined with another scenario.");
+        }
+
+        if (phase8 && (phase2 || phase3 || phase4 || phase5 || phase6 || phase7))
+        {
+            throw new ArgumentException("--phase8 cannot be combined with another scenario.");
+        }
+
+        if (stressProfile.HasValue && !phase8)
+        {
+            throw new ArgumentException("--profile requires --phase8.");
+        }
+
+        if (stressProfile.HasValue && loadPath is not null)
+        {
+            throw new ArgumentException("A Phase 8 snapshot already holds the population and topology. Omit --profile when resuming.");
+        }
+
+        if (phase8 && verifyDeterminism && verifySaveLoad)
+        {
+            throw new ArgumentException("Select one Phase 8 verification mode per run.");
+        }
+
+        if (phase8 && (verifyDeterminism || verifySaveLoad) && (savePath is not null || loadPath is not null))
+        {
+            throw new ArgumentException("Phase 8 verification creates its own runs. Use --save and --load with a regular run.");
+        }
+
         return new HeadlessOptions
         {
             Seed = seed,
@@ -102,6 +176,11 @@ public sealed class HeadlessOptions
             Phase2 = phase2,
             Phase3 = phase3,
             Phase4 = phase4,
+            Phase5 = phase5,
+            Phase6 = phase6,
+            Phase7 = phase7,
+            Phase8 = phase8,
+            StressProfile = stressProfile ?? StressProfile.Local,
         };
     }
 
@@ -127,13 +206,18 @@ public sealed class HeadlessOptions
             Options:
               --seed <ulong>            World seed (default: 123456)
               --duration-days <int>     Days of simulated time to advance (default: 365)
-              --save <path>             Save after advancing (default mode, --phase3 or --phase4)
-              --load <path>             Load before advancing (default mode, --phase3 or --phase4)
+              --save <path>             Save after advancing (default mode or phases 3–8)
+              --load <path>             Load before advancing (default mode or phases 3–8)
               --verify-determinism      Run the same configuration twice and compare fingerprints
               --verify-save-load        Compare uninterrupted execution with a save and resume
               --phase2                   Run Phase 2 scenario with population and basic needs
               --phase3                   Run Phase 3 scenario with companies, employment, and payroll
               --phase4                   Run Phase 4 scenario with production and household purchases
+              --phase5                   Run Phase 5 scenario with property title and occupancy
+              --phase6                   Run Phase 6 scenario with real estate sales and rent
+              --phase7                   Run Phase 7 scenario with savings, credit, and mortgages
+              --phase8                   Run the integrated headless stress scenario
+              --profile <name>           Phase 8 workload: local, regional, population, or churn
               --help, -h                Show this message
             """);
     }

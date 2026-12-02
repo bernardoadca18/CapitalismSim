@@ -4,6 +4,7 @@ using CapitalismSim.Simulation.Core.Engine;
 using CapitalismSim.Simulation.Core.Entities;
 using CapitalismSim.Simulation.Core.Employment;
 using CapitalismSim.Simulation.Core.Population;
+using CapitalismSim.Simulation.Core.Properties;
 using CapitalismSim.Simulation.Core.Time;
 
 namespace CapitalismSim.Simulation.Persistence.Snapshots;
@@ -56,6 +57,9 @@ public static class SimulationSnapshotReader
         // 3. Cross-domain reconciliation and ownership validations
         ValidateCrossReferencesAndOwnership(snapshot);
         var basicEconomy = ReadBasicEconomy(snapshot);
+        var properties = ReadProperties(snapshot.Properties);
+        var market = RealEstateSnapshot.Read(snapshot, properties);
+        var bank = BankingSnapshot.Read(snapshot, properties, market);
 
         // All validations passed! Now apply kernel and domain state.
         ApplyKernel(engine, snapshot.Kernel);
@@ -81,19 +85,42 @@ public static class SimulationSnapshotReader
         }
 
         engine.State.BasicEconomy = basicEconomy;
+        engine.State.Properties = properties;
+        engine.State.RealEstateMarket = market;
+        engine.State.Banking = bank;
     }
 
     private static void ValidateFormatVersion(SimulationSnapshotDto snapshot)
     {
-        if ((snapshot.FormatVersion == SimulationSnapshotWriter.PreviousFormatVersion && snapshot.BasicEconomy is null)
-            || (snapshot.FormatVersion == SimulationSnapshotWriter.CurrentFormatVersion && snapshot.BasicEconomy is not null))
+        bool valid = snapshot.FormatVersion switch
         {
-            return;
+            SimulationSnapshotWriter.BaseFormatVersion => snapshot.BasicEconomy is null && snapshot.Properties is null && snapshot.RealEstateMarket is null && snapshot.Banking is null,
+            SimulationSnapshotWriter.BasicEconomyFormatVersion => snapshot.BasicEconomy is not null && snapshot.Properties is null && snapshot.RealEstateMarket is null && snapshot.Banking is null,
+            SimulationSnapshotWriter.PropertiesFormatVersion => snapshot.Properties is { Count: > 0 } && snapshot.RealEstateMarket is null && snapshot.Banking is null,
+            SimulationSnapshotWriter.RealEstateFormatVersion => snapshot.RealEstateMarket is not null && snapshot.Banking is null,
+            SimulationSnapshotWriter.CurrentFormatVersion => snapshot.Banking is not null,
+            _ => false,
+        };
+        if (!valid)
+        {
+            throw new SnapshotFormatException($"Snapshot format version {snapshot.FormatVersion} does not match its domain sections.");
+        }
+    }
+
+    private static PropertiesState ReadProperties(IReadOnlyList<ResidentialPropertySnapshotDto>? entries)
+    {
+        var properties = new PropertiesState();
+        if (entries is not null)
+        {
+            foreach (var entry in entries)
+            {
+                properties.Restore(new ResidentialProperty(
+                    new PropertyId(new EntityId(entry.PropertyId)), entry.Name,
+                    new EntityId(entry.OwnerId), new HouseholdId(new EntityId(entry.OccupantHouseholdId))));
+            }
         }
 
-        throw new SnapshotFormatException(
-            $"Snapshot format version {snapshot.FormatVersion} does not match its economy data. "
-            + "Expected version 6 without an economy section or version 7 with one.");
+        return properties;
     }
 
     private static BasicEconomyState? ReadBasicEconomy(SimulationSnapshotDto snapshot)
@@ -229,6 +256,55 @@ public static class SimulationSnapshotReader
             foreach (var c in snapshot.Employment.Contracts)
             {
                 RegisterDeclaredId(c.EmploymentContractId, "EmploymentContract");
+            }
+        }
+
+        if (snapshot.Properties is not null)
+        {
+            foreach (var property in snapshot.Properties)
+            {
+                if (property is null)
+                {
+                    throw new SnapshotFormatException("The property registry contains a null entry.");
+                }
+
+                RegisterDeclaredId(property.PropertyId, "Property");
+            }
+        }
+
+        if (snapshot.RealEstateMarket is { } market)
+        {
+            if (market.Leases is null)
+            {
+                throw new SnapshotFormatException("The real estate market has no lease collection.");
+            }
+
+            foreach (var lease in market.Leases)
+            {
+                if (lease is null)
+                {
+                    throw new SnapshotFormatException("The real estate market contains a null lease.");
+                }
+
+                RegisterDeclaredId(lease.Id, "Lease");
+            }
+        }
+
+        if (snapshot.Banking is { } bank)
+        {
+            if (bank.Loans is null)
+            {
+                throw new SnapshotFormatException("Banking has no loan collection.");
+            }
+
+            foreach (var loan in bank.Loans)
+            {
+                if (loan is null)
+                {
+                    throw new SnapshotFormatException("Banking contains a null loan.");
+                }
+
+                RegisterDeclaredId(loan.Id, "Loan");
             }
         }
 
@@ -681,6 +757,29 @@ public static class SimulationSnapshotReader
         var positionMap = companies is not null
             ? companies.JobPositions.ToDictionary(p => p.JobPositionId)
             : new Dictionary<long, JobPositionSnapshotDto>();
+
+        if (snapshot.Properties is not null)
+        {
+            var occupiedHouseholds = new HashSet<long>();
+            foreach (var property in snapshot.Properties)
+            {
+                if (string.IsNullOrWhiteSpace(property.Name))
+                {
+                    throw new SnapshotFormatException($"Property {property.PropertyId} has no name.");
+                }
+
+                if (!personIds.Contains(property.OwnerId) && !companyIds.Contains(property.OwnerId))
+                {
+                    throw new SnapshotFormatException($"Property {property.PropertyId} refers to a missing owner.");
+                }
+
+                long occupantId = property.OccupantHouseholdId;
+                if (occupantId != 0 && (!householdIds.Contains(occupantId) || !occupiedHouseholds.Add(occupantId)))
+                {
+                    throw new SnapshotFormatException($"Property {property.PropertyId} has a missing or already housed occupant {occupantId}.");
+                }
+            }
+        }
 
         // 1. Money supply accounting reconciliation
         if (moneyLedger is not null)

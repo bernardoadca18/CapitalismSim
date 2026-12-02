@@ -193,6 +193,81 @@ public static class SimulationStateFingerprint
             builder.Add(economy.Revenue.MinorUnits);
         }
 
+        if (state.Properties.Count > 0)
+        {
+            builder.Add("properties");
+            builder.Add(state.Properties.Count);
+            foreach (var property in state.Properties.GetAllProperties().OrderBy(property => property.Id.EntityId.Value))
+            {
+                builder.Add(property.Id.EntityId.Value);
+                builder.Add(property.Name);
+                builder.Add(property.OwnerId.Value);
+                builder.Add(property.OccupantId.EntityId.Value);
+            }
+        }
+
+        if (state.RealEstateMarket is { } market)
+        {
+            builder.Add("real-estate-market");
+            builder.Add(market.SalesCount);
+            builder.Add(market.SalesValueMinorUnits);
+            var listings = market.GetListings().OrderBy(listing => listing.PropertyId.EntityId.Value).ToArray();
+            builder.Add(listings.Length);
+            foreach (var listing in listings)
+            {
+                builder.Add(listing.PropertyId.EntityId.Value);
+                builder.Add(listing.Price.MinorUnits);
+                builder.Add(listing.RentIntervalDays);
+                builder.Add(listing.RentPeriods);
+            }
+
+            var leases = market.GetLeases().OrderBy(lease => lease.Id.Value).ToArray();
+            builder.Add(leases.Length);
+            foreach (var lease in leases)
+            {
+                builder.Add(lease.Id.Value);
+                builder.Add(lease.PropertyId.EntityId.Value);
+                builder.Add(lease.LandlordId.Value);
+                builder.Add(lease.HouseholdId.EntityId.Value);
+                builder.Add(lease.Rent.MinorUnits);
+                builder.Add(lease.StartDay);
+                builder.Add(lease.IntervalDays);
+                builder.Add(lease.Periods);
+                builder.Add(lease.NextDueDay);
+                builder.Add(lease.Arrears.MinorUnits);
+                builder.Add(lease.Paid.MinorUnits);
+            }
+        }
+
+        if (state.Banking is { } bank)
+        {
+            builder.Add("banking");
+            builder.Add(bank.BankId.EntityId.Value);
+            var savingsAccounts = bank.GetSavingsAccounts().OrderBy(account => account.OwnerId.Value).ToArray();
+            builder.Add(savingsAccounts.Length);
+            foreach (var account in savingsAccounts)
+            {
+                builder.Add(account.OwnerId.Value);
+                builder.Add(account.AccountId.EntityId.Value);
+            }
+
+            var loans = bank.GetLoans().OrderBy(loan => loan.Id.Value).ToArray();
+            builder.Add(loans.Length);
+            foreach (var loan in loans)
+            {
+                builder.Add(loan.Id.Value);
+                builder.Add(loan.BorrowerId.Value);
+                builder.Add(loan.CollateralId.EntityId.Value);
+                builder.Add(loan.Principal.MinorUnits);
+                builder.Add(loan.Terms.InterestBasisPoints);
+                builder.Add(loan.Terms.IntervalDays);
+                builder.Add(loan.Terms.Installments);
+                builder.Add(loan.StartDay);
+                builder.Add(loan.BilledInstallments);
+                builder.Add(loan.Paid.MinorUnits);
+            }
+        }
+
         return builder.Build();
     }
 }

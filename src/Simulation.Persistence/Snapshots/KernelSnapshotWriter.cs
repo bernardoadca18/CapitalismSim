@@ -18,7 +18,7 @@ public static class KernelSnapshotWriter
     /// <remarks>
     /// The kernel format uses the version without the basic economy section.
     /// </remarks>
-    public const int CurrentFormatVersion = SimulationSnapshotWriter.PreviousFormatVersion;
+    public const int CurrentFormatVersion = SimulationSnapshotWriter.BaseFormatVersion;
 
     /// <summary>
     /// Captures the current state of the simulation engine into a legacy kernel snapshot.
@@ -26,9 +26,10 @@ public static class KernelSnapshotWriter
     public static KernelSnapshotDto Capture(SimulationEngine engine)
     {
         ArgumentNullException.ThrowIfNull(engine);
-        if (engine.State.BasicEconomy is not null)
+        if (engine.State.BasicEconomy is not null || engine.State.Properties.Count > 0
+            || engine.State.RealEstateMarket is not null || engine.State.Banking is not null)
         {
-            throw new InvalidOperationException("Use the simulation snapshot writer for a basic economy world.");
+            throw new InvalidOperationException("Use the simulation snapshot writer for worlds with economy, property, or banking state.");
         }
 
         // Delegate to the new writer and convert

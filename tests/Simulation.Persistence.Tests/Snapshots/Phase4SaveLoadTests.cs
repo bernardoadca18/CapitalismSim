@@ -19,7 +19,7 @@ public class Phase4SaveLoadTests
         var snapshot = SimulationSnapshotWriter.Capture(split.Engine);
 
         var restored = Phase3Scenario.FromSnapshot(snapshot);
-        Assert.Equal(SimulationSnapshotWriter.CurrentFormatVersion, snapshot.FormatVersion);
+        Assert.Equal(7, snapshot.FormatVersion);
         Assert.Equal(snapshot.BasicEconomy, SimulationSnapshotWriter.Capture(restored.Engine).BasicEconomy);
         Assert.Equal(split.GetSummary().CanonicalFingerprint, restored.GetSummary().CanonicalFingerprint);
 

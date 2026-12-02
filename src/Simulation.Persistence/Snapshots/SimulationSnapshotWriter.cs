@@ -21,8 +21,11 @@ public static class SimulationSnapshotWriter
     /// The snapshot schema version produced by this build.
     /// Increment when making breaking schema changes.
     /// </summary>
-    public const int CurrentFormatVersion = 7;
-    internal const int PreviousFormatVersion = 6;
+    public const int CurrentFormatVersion = 10;
+    internal const int RealEstateFormatVersion = 9;
+    internal const int PropertiesFormatVersion = 8;
+    internal const int BasicEconomyFormatVersion = 7;
+    internal const int BaseFormatVersion = 6;
 
     /// <summary>
     /// Captures the complete state of the simulation engine into a snapshot.
@@ -32,14 +35,28 @@ public static class SimulationSnapshotWriter
         ArgumentNullException.ThrowIfNull(engine);
 
         var economy = engine.State.BasicEconomy;
+        var properties = CaptureProperties(engine);
+        var market = engine.State.RealEstateMarket;
+        var bank = engine.State.Banking;
+        int formatVersion = (bank, market, properties, economy) switch
+        {
+            (not null, _, _, _) => CurrentFormatVersion,
+            (_, not null, _, _) => RealEstateFormatVersion,
+            (_, _, not null, _) => PropertiesFormatVersion,
+            (_, _, _, not null) => BasicEconomyFormatVersion,
+            _ => BaseFormatVersion,
+        };
         return new SimulationSnapshotDto
         {
-            FormatVersion = economy is null ? PreviousFormatVersion : CurrentFormatVersion,
+            FormatVersion = formatVersion,
             Kernel = CaptureKernel(engine),
             Population = CapturePopulation(engine.State.Population),
             MoneyLedger = CaptureMoneyLedger(engine.State.MoneyLedger),
             Companies = CaptureCompanies(engine.State.Companies),
             Employment = CaptureEmployment(engine.State.Employment),
+            Properties = properties,
+            RealEstateMarket = market is null ? null : RealEstateSnapshot.Capture(market),
+            Banking = bank is null ? null : BankingSnapshot.Capture(bank),
             BasicEconomy = economy is null ? null : new BasicEconomySnapshotDto
             {
                 SellerId = economy.SellerId.EntityId.Value,
@@ -52,6 +69,32 @@ public static class SimulationSnapshotWriter
                 RevenueMinorUnits = economy.Revenue.MinorUnits,
             },
         };
+    }
+
+    private static ResidentialPropertySnapshotDto[]? CaptureProperties(SimulationEngine engine)
+    {
+        var state = engine.State;
+        if (state.Properties.Count == 0)
+        {
+            return null;
+        }
+
+        var violations = state.Properties.FindInvalidReferences(state.Population, state.Companies);
+        if (violations.Count != 0)
+        {
+            throw new SnapshotFormatException(string.Join(Environment.NewLine, violations));
+        }
+
+        return state.Properties.GetAllProperties()
+            .OrderBy(property => property.Id.EntityId.Value)
+            .Select(property => new ResidentialPropertySnapshotDto
+            {
+                PropertyId = property.Id.EntityId.Value,
+                Name = property.Name,
+                OwnerId = property.OwnerId.Value,
+                OccupantHouseholdId = property.OccupantId.EntityId.Value,
+            })
+            .ToArray();
     }
 
     private static KernelStateDto CaptureKernel(SimulationEngine engine)

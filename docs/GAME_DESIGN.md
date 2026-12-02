@@ -4,7 +4,7 @@ The game design builds on the headless simulation described in
 [`DOMAIN_MODEL.md`](DOMAIN_MODEL.md). See [`ROADMAP.md`](ROADMAP.md)
 for milestone order.
 
-## Implemented through Phase 4
+## Implemented through Phase 7
 
 - People, households, shared and personal accounts, population cohorts,
   and daily household needs.
@@ -12,6 +12,11 @@ for milestone order.
   payroll, and wage arrears.
 - Production and household consumption of one essential good, with
   limited inputs, stock, bounded price adjustments, and sales revenue.
+- Registered residential units with persistent title and household occupancy.
+- Cash sales and fixed-term leases for vacant residential units, with
+  rent collection and arrears linked to household finances.
+- Separate savings balances, unsecured loans and mortgages funded
+  from the bank's treasury, with instalments and arrears.
 
 ## Planned systems
 
@@ -28,13 +33,13 @@ for milestone order.
 - Founding and operating companies as a player.
 - Physical establishments and a broader range of production and sales.
 
-### Property and real estate — FUTURE
-- Owning land, constructing and managing buildings
-- Buying, renting, financing property
-- A real estate market with prices influenced by the broader economy
+### Property and real estate
+- Land ownership, construction, and building management.
+- Expanded property financing and the interaction between housing prices,
+  financing conditions, and the broader economy.
 
-### Banking and finance — FUTURE
-- Bank accounts, savings, debt, loans, mortgages
+### Banking and finance
+- Eventually broader banking products and multiple financial institutions.
 - Investing; a stock market; eventually other financial markets
   (explicitly including future crypto/other markets as later work, not
   named systems today)

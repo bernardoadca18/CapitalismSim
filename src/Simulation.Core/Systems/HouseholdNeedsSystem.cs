@@ -61,7 +61,6 @@ public sealed class HouseholdNeedsSystem : ISimulationSystem
     {
         var state = context.State;
         var population = state.Population;
-        var ledger = state.MoneyLedger;
 
         if (state.BasicEconomy is { } economy)
         {
@@ -78,11 +77,11 @@ public sealed class HouseholdNeedsSystem : ISimulationSystem
                 continue;
             }
 
-            ProcessHouseholdNeeds(household, ledger, population);
+            ProcessHouseholdNeeds(household, state);
         }
     }
 
-    private void ProcessHouseholdNeeds(Household household, MoneyLedger ledger, PopulationState population)
+    private void ProcessHouseholdNeeds(Household household, SimulationState state)
     {
         int memberCount = household.MemberCount;
         if (memberCount == 0)
@@ -96,8 +95,15 @@ public sealed class HouseholdNeedsSystem : ISimulationSystem
             return; // No needs to satisfy
         }
 
-        Money amountToSpend = PayExternalNeeds(ledger, household.AccountId, totalNeeds);
-        RecordAndFinalizeDay(household.Id, amountToSpend, memberCount, population);
+        bool usePropertyOccupancy = state.RealEstateMarket is not null;
+        Money externalNeeds = usePropertyOccupancy ? totalNeeds - _needsProfile.DailyHousingCost : totalNeeds;
+        Money satisfied = PayExternalNeeds(state.MoneyLedger, household.AccountId, externalNeeds);
+        if (usePropertyOccupancy && !state.Properties.GetResidence(household.Id).IsNone)
+        {
+            satisfied += _needsProfile.DailyHousingCost;
+        }
+
+        RecordAndFinalizeDay(household.Id, satisfied, memberCount, state.Population);
     }
 
     private void ProcessMarketNeeds(SimulationState state, BasicEconomyState economy)
@@ -108,7 +114,9 @@ public sealed class HouseholdNeedsSystem : ISimulationSystem
             ?? throw new InvalidOperationException("The market seller no longer exists.");
         long openingStock = economy.AvailableStock;
         long previousDemand = economy.UnitsDemanded;
-        Money otherNeeds = _needsProfile.DailyHousingCost + _needsProfile.DailyUtilitiesCost;
+        Money housing = _needsProfile.DailyHousingCost;
+        bool usePropertyOccupancy = state.RealEstateMarket is not null;
+        Money otherNeeds = usePropertyOccupancy ? _needsProfile.DailyUtilitiesCost : housing + _needsProfile.DailyUtilitiesCost;
 
         foreach (var householdId in population.GetAllHouseholdIds().OrderBy(id => id.EntityId.Value))
         {
@@ -120,46 +128,20 @@ public sealed class HouseholdNeedsSystem : ISimulationSystem
 
             int available = (int)Math.Min(household.MemberCount, economy.AvailableStock);
             Money budget = economy.UnitPrice * available + otherNeeds;
-            FundSharedAccount(household, population, ledger, budget);
+            HouseholdBudget.FundSharedAccount(household, population, ledger, budget);
 
             int consumed = economy.Buy(household.MemberCount, household.AccountId, seller.TreasuryAccountId, ledger);
             Money satisfied = _needsProfile.DailyEssentialCostPerMember * consumed
                 + PayExternalNeeds(ledger, household.AccountId, otherNeeds);
+            if (usePropertyOccupancy && !state.Properties.GetResidence(householdId).IsNone)
+            {
+                satisfied += housing;
+            }
+
             RecordAndFinalizeDay(householdId, satisfied, household.MemberCount, population);
         }
 
         economy.UpdatePrice(openingStock, economy.UnitsDemanded - previousDemand);
-    }
-
-    private static void FundSharedAccount(Household household, PopulationState population, MoneyLedger ledger, Money budget)
-    {
-        Money needed = budget - ledger.GetBalance(household.AccountId);
-        if (needed.MinorUnits <= 0)
-        {
-            return;
-        }
-
-        foreach (var memberId in household.Members.OrderBy(id => id.EntityId.Value))
-        {
-            AccountId personalAccount = population.GetPerson(memberId).PersonalAccountId;
-            if (personalAccount.IsNone)
-            {
-                continue;
-            }
-
-            Money balance = ledger.GetBalance(personalAccount);
-            Money contribution = balance < needed ? balance : needed;
-            if (!contribution.IsZero)
-            {
-                ledger.Transfer(personalAccount, household.AccountId, contribution);
-                needed -= contribution;
-            }
-
-            if (needed.IsZero)
-            {
-                break;
-            }
-        }
     }
 
     private static Money PayExternalNeeds(MoneyLedger ledger, AccountId accountId, Money cost)

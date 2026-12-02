@@ -4,6 +4,7 @@ using CapitalismSim.Simulation.Core.Economics;
 using CapitalismSim.Simulation.Core.Entities;
 using CapitalismSim.Simulation.Core.Engine;
 using CapitalismSim.Simulation.Core.Employment;
+using CapitalismSim.Simulation.Core.Finance;
 using CapitalismSim.Simulation.Core.Population;
 using CapitalismSim.Simulation.Core.Scheduling;
 using CapitalismSim.Simulation.Core.Systems;
@@ -40,12 +41,74 @@ public sealed class Phase3Scenario
         int positionsPerCompany = 5,
         int householdCount = 10,
         int personsPerHousehold = 4) =>
-        CreateScenario(seed, companyCount, positionsPerCompany, householdCount, personsPerHousehold, null);
+        RegisterSystems(CreateWorld(seed, companyCount, positionsPerCompany, householdCount, personsPerHousehold, null));
 
     public static Phase3Scenario CreateWithBasicEconomy(ulong seed, long initialInputs = 720, int dailyProductionLimit = 2) =>
-        CreateScenario(seed, 1, 2, 2, 1, (initialInputs, dailyProductionLimit));
+        RegisterSystems(CreateWorld(seed, 1, 2, 2, 1, (initialInputs, dailyProductionLimit)));
 
-    private static Phase3Scenario CreateScenario(
+    public static Phase3Scenario CreateWithProperties(ulong seed) => RegisterSystems(CreatePropertyWorld(seed));
+
+    public static Phase3Scenario CreateWithRealEstateMarket(ulong seed) => RegisterSystems(CreateRealEstateWorld(seed));
+
+    public static Phase3Scenario CreateWithBanking(ulong seed)
+    {
+        var engine = CreateRealEstateWorld(seed);
+        var state = engine.State;
+        var currency = state.MoneyLedger.Currency;
+        var seller = state.BasicEconomy!.SellerId;
+        var ownerOccupied = state.Properties.GetAllProperties().Single(property => property.OwnerId != seller.EntityId);
+
+        var bankId = new CompanyId(engine.EntityIds.Allocate());
+        var treasury = new AccountId(engine.EntityIds.Allocate());
+        state.MoneyLedger.CreateAccount(treasury, bankId.EntityId);
+        state.MoneyLedger.ExternalCredit(treasury, new Money(2000000, currency), MoneyFlowReason.InitialEndowment);
+        state.Companies.CreateCompany(new Company(bankId, "Community Bank", treasury), state.MoneyLedger);
+        var bank = state.EnableBanking(bankId);
+
+        bank.OpenSavings(engine, ownerOccupied.OwnerId);
+        bank.Deposit(state, ownerOccupied.OwnerId, new Money(50000, currency));
+        var forSale = state.RealEstateMarket!.GetListings().Single();
+        bank.FinancePurchase(engine, ownerOccupied.OwnerId, forSale.PropertyId, new LoanTerms(500, 30, 12));
+        state.Properties.MoveIn(ownerOccupied.OccupantId, forSale.PropertyId, state.Population);
+        bank.Borrow(engine, seller.EntityId, new Money(60000, currency), new LoanTerms(400, 30, 6));
+        return RegisterSystems(engine);
+    }
+
+    private static SimulationEngine CreateRealEstateWorld(ulong seed)
+    {
+        var engine = CreatePropertyWorld(seed);
+        var state = engine.State;
+        var market = state.EnableRealEstateMarket();
+        var currency = state.MoneyLedger.Currency;
+        var company = state.Companies.GetAllCompanyIds().Single();
+        var homes = state.Properties.GetAllProperties().OrderBy(home => home.Id.EntityId.Value).ToArray();
+        var ownerFlat = state.Properties.Register(
+            engine.EntityIds, "Maple Flat", homes[0].OwnerId, state.Population, state.Companies);
+        market.ListForSale(state, ownerFlat, homes[0].OwnerId, market.Quote(state, new Money(300000, currency)));
+        market.Buy(state, ownerFlat, company.EntityId);
+        market.ListForRent(state, homes[2].Id, company.EntityId, market.Quote(state, new Money(90000, currency)), 30, 12);
+        market.SignLease(engine, homes[2].Id, homes[1].OccupantId);
+        market.ListForSale(state, homes[1].Id, company.EntityId, market.Quote(state, new Money(350000, currency)));
+        return engine;
+    }
+
+    private static SimulationEngine CreatePropertyWorld(ulong seed)
+    {
+        var engine = CreateWorld(seed, 1, 2, 2, 1, (720, 2));
+        var state = engine.State;
+        var population = state.Population;
+        var households = population.GetAllHouseholdIds().OrderBy(id => id.EntityId.Value).ToArray();
+        var resident = population.GetHousehold(households[0])!.Members.Single();
+        var company = state.Companies.GetAllCompanyIds().Single();
+        var firstHome = state.Properties.Register(engine.EntityIds, "Oak House", resident.EntityId, population, state.Companies);
+        var secondHome = state.Properties.Register(engine.EntityIds, "Mill Apartment", company.EntityId, population, state.Companies);
+        state.Properties.Register(engine.EntityIds, "Station Apartment", company.EntityId, population, state.Companies);
+        state.Properties.MoveIn(households[0], firstHome, population);
+        state.Properties.MoveIn(households[1], secondHome, population);
+        return engine;
+    }
+
+    internal static SimulationEngine CreateWorld(
         ulong seed,
         int companyCount,
         int positionsPerCompany,
@@ -68,19 +131,34 @@ public sealed class Phase3Scenario
             engine.State.EnableBasicEconomy(seller, settings.InitialInputs, settings.DailyProductionLimit);
         }
 
-        return RegisterSystems(engine, currency);
+        return engine;
     }
 
-    private static Phase3Scenario RegisterSystems(SimulationEngine engine, CurrencyCode currency)
+    internal static Phase3Scenario RegisterSystems(SimulationEngine engine)
     {
+        var currency = engine.State.MoneyLedger.Currency;
         var daily = new SchedulingPolicy(SimulationInstant.Epoch, SimulationDuration.FromDays(1));
         var needsSystem = new HouseholdNeedsSystem(currency);
         var payrollSystem = new PayrollSystem();
-        if (engine.State.BasicEconomy is not null)
+        if (engine.State.BasicEconomy is not null || engine.State.RealEstateMarket is not null || engine.State.Banking is not null)
         {
-            // Workers are paid before the day's production and household purchases.
+            // Wages fund rent before households buy goods.
             engine.Scheduler.Register(payrollSystem, daily);
-            engine.Scheduler.Register(new BasicProductionSystem(), daily);
+            if (engine.State.Banking is not null)
+            {
+                engine.Scheduler.Register(new DebtServiceSystem(), daily);
+            }
+
+            if (engine.State.RealEstateMarket is not null)
+            {
+                engine.Scheduler.Register(new RentSystem(), daily);
+            }
+
+            if (engine.State.BasicEconomy is not null)
+            {
+                engine.Scheduler.Register(new BasicProductionSystem(), daily);
+            }
+
             engine.Scheduler.Register(needsSystem, daily);
         }
         else
@@ -246,7 +324,7 @@ public sealed class Phase3Scenario
             engine.EntityIds);
         engine.Commands.RegisterHandler(hireHandler);
 
-        return RegisterSystems(engine, currency);
+        return RegisterSystems(engine);
     }
 
     /// <summary>
@@ -272,6 +350,11 @@ public sealed class Phase3Scenario
         if (!empResult.IsValid)
         {
             violations.AddRange(empResult.Violations);
+        }
+
+        if (Engine.State.Properties.Count > 0)
+        {
+            violations.AddRange(Engine.State.Properties.FindInvalidReferences(Engine.State.Population, Engine.State.Companies));
         }
 
         if (!Engine.State.MoneyLedger.VerifySupplyAccounting())

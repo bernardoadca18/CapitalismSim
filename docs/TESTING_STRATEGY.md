@@ -68,6 +68,10 @@ regression coverage.
 | Domain snapshots | `Snapshots/Phase2SaveLoadTests.cs`, `Snapshots/Phase3SaveLoadTests.cs`, `Snapshots/CorruptedSnapshotTests.cs` |
 | One-year simulation | `Scenarios/Phase3ScenarioTests.cs` |
 | Essential-goods market | `Scenarios/Phase4ScenarioTests.cs`, `Snapshots/Phase4SaveLoadTests.cs` |
+| Title and occupancy | `Scenarios/Phase5ScenarioTests.cs`, `Snapshots/Phase5SaveLoadTests.cs` |
+| Real estate market | `Scenarios/Phase6ScenarioTests.cs`, `Snapshots/Phase6SaveLoadTests.cs` |
+| Banking and credit | `Scenarios/Phase7ScenarioTests.cs`, `Snapshots/Phase7SaveLoadTests.cs` |
+| Integrated stress | `Scenarios/Phase8ScenarioTests.cs`, `Snapshots/Phase8SaveLoadTests.cs` |
 
 ## Known test vectors
 
@@ -95,3 +99,20 @@ day 173 of a 365-day run. Phase 4 checks the same year with production
 and household purchases. Integration tests cover purchase accounting,
 insufficient cash, stock contention, wage-funded purchases, and restores
 across payday, input exhaustion, and a change in household membership.
+Phase 5 validates a headless world with person-owned, company-owned
+and vacant units. Tests cover rejected moves, title changes, save/load
+after a move, conflicting occupant references, and property ID
+collisions across domains.
+Phase 6 tests cash settlement, insufficient purchase funds, rent and
+partial payments, lease expiry and arrears repayment. It also restores
+offers, active leases and arrears around due dates and expiry.
+Phase 7 covers separate savings, mortgage settlement and lien release,
+lender liquidity shortfalls, partial payments, and overdue debt after
+restore.
+
+Phase 8 compares identical local worlds with and without a liquidity
+shock. It verifies the impact of missed payroll on purchases, the
+producer's revenue, rent arrears and loan arrears. Other tests check
+aggregate population and employment turnover. Save/load splits on days
+28, 29, 30, 31 and 61 cover the shock, payday and rotations. CI also
+exercises local, population and churn profiles through the CLI.

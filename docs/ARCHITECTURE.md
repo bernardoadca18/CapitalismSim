@@ -31,7 +31,7 @@ convention alone — see each project file for the authoritative statement.
 
 | Project | Responsibility |
 |---|---|
-| `Simulation.Core` | Deterministic engine, population, household needs, money ledger, companies, employment, payroll, production, and basic market. |
+| `Simulation.Core` | Deterministic engine, population, household needs, ledger, companies, employment, payroll, production, property registry, real estate, and banking. |
 | `Simulation.Persistence` | Capturing, validating, and restoring versioned JSON snapshots of the kernel and economic domains. |
 | `Simulation.Headless` | A CLI that exercises the kernel end-to-end without any engine: constructs an engine, advances it, optionally saves/loads, and reports diagnostics. Contains the Phase 1 diagnostic probe systems (see `docs/SIMULATION_MODEL.md`). |
 | `Simulation.Benchmarks` | BenchmarkDotNet baselines for kernel hot paths. |
@@ -111,7 +111,9 @@ that work.
 `Simulation.Persistence` captures the engine's kernel and domain state
 in `SimulationSnapshotDto`. The headless scenario registers its
 scheduled systems and command handlers when it reconstructs an engine.
-It uses the versioned economy section to select the Phase 4 schedule.
+The versioned economy, real estate and banking sections determine the
+schedule. Debt service runs after payroll and before rent and household
+consumption.
 The default probe runner uses `KernelSnapshotDto` with probe state keyed
 by system ID.
 See `PERSISTENCE_STRATEGY.md`.
