@@ -64,7 +64,8 @@ payroll. The simulation tracks inventory, unmet demand, and bounded
 price adjustments. Version 7 snapshots persist the market and keep
 version 6 saves readable for earlier scenarios.
 
-The Release suite passed 318 tests. In the 365-day scenario with seed
+The Release suite passed 319 tests, including save/load after a person
+moves between households. In the 365-day scenario with seed
 `123456`, the company sold 720 units, ran out of inputs, and ended with
 10 units of unmet demand and no wage arrears. Integrity and monetary
 supply accounting passed. Repeated runs and the run restored on day 173
@@ -84,8 +85,10 @@ Not started.
 
 ## Phase 8 — Headless consolidation and stress testing — FUTURE
 
-Not started. Intended to validate Phases 2–7 together at larger scale
-before any rendering frontend is introduced.
+Not started. Validate Phases 2–7 together at larger scale before any
+rendering frontend is introduced. Include scenarios that trace a change
+across domains, such as a missed payroll reducing household purchases
+and changing sales at other companies.
 
 ## Phase 9 — First Godot integration — FUTURE
 
@@ -94,9 +97,22 @@ equivalent) is introduced as a new project depending on
 `Simulation.Core`/`Simulation.Persistence` — never the reverse. See
 `docs/ARCHITECTURE.md`.
 
-## Beyond Phase 9 — FUTURE, unscoped
+## Later milestones with expanded design
 
-Multiple jurisdictions/currencies, additional financial markets, the
-informal/underground economy, law enforcement, and combat are all named
-in `GAME_DESIGN.md` as long-term ambitions with no assigned phase number
-yet.
+The following assignments use the later milestone numbers in the Master
+Handoff. Each is future work. The [game design](GAME_DESIGN.md#planned-systems)
+describes the mechanics and initial scenarios.
+
+For playable milestones, check whether players can understand a
+cross-system consequence and see what they can do next. The
+[design criteria](GAME_DESIGN.md#systemic-interconnection-and-replayability)
+also apply to the first gameplay loop.
+
+| Phase | Planned expansion | Dependencies and acceptance scenario |
+|---|---|---|
+| **10 — First gameplay loop** | Work a shift, earn a wage, and decide how to spend it. | Connect employment and consumption through the same world state. In playtests, check whether players understand how their choices change the next day and can see more than one useful action. |
+| **13 — Player businesses** | Media production, specialist studios, intellectual property licensing, and later conglomerates and acquisitions. | Build on employment, treasury and production systems. A studio hires, ships one project and pays royalties. Then license an adaptation and test that an acquisition transfers only the agreed rights. |
+| **15 — Financial markets** | Debt-backed securities, tranches, CDS, synthetic CDOs, and market misconduct. | Requires banking and credit from Phase 7. Build securities and settlement first, then add synthetic exposure and scenarios for correlated default, liquidity stress, and brokerage fraud. Connect enforcement in Phase 18. |
+| **16 — Regions and jurisdictions** | Rules and institutions that differ across jurisdictions. | Provide the jurisdiction rules used by the underground market, regulatory enforcement and prison placement. |
+| **17 — Underground economy** | Clandestine cockfighting businesses, illegal wildlife resale, event wagering, and secondary contracts on wagering obligations. | Build resale and wager settlement first. Secondary wagering contracts reuse concepts from Phase 15. Test canceled events, refunds and cash shortfalls. |
+| **18 — Police, justice and combat** | Investigation and sanctions for financial and underground activity. Prisons, gangs, factions and mafia organizations. | Build adjudication and custody before playable prison routines and links to outside organized crime. Test continuity of identity, affiliations and consequences through custody, transfer and release. |

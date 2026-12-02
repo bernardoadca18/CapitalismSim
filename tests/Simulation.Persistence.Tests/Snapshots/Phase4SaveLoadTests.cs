@@ -29,6 +29,28 @@ public class Phase4SaveLoadTests
     }
 
     [Fact]
+    public void Restore_AfterMemberMoves_UsesTheNewHouseholdSizeForShortfalls()
+    {
+        var scenario = Phase3Scenario.CreateWithBasicEconomy(123456, initialInputs: 2);
+        scenario.AdvanceByDays(1);
+        var population = scenario.Engine.State.Population;
+        var households = population.GetAllHouseholdIds().OrderBy(id => id.EntityId.Value).ToArray();
+        var movingPerson = Assert.Single(population.GetHousehold(households[0])!.Members);
+        var destination = households[1];
+        population.MovePerson(movingPerson, destination);
+
+        var restored = Phase3Scenario.FromSnapshot(SimulationSnapshotWriter.Capture(scenario.Engine));
+        scenario.AdvanceByDays(1);
+        restored.AdvanceByDays(1);
+
+        var needs = population.GetHouseholdNeedsState(destination)!;
+        Assert.Equal(9500, needs.TotalNeedsDaily.MinorUnits);
+        Assert.Equal(5000, needs.CumulativeShortfall.MinorUnits);
+        Assert.Equal(scenario.GetSummary().CanonicalFingerprint, restored.GetSummary().CanonicalFingerprint);
+        Assert.True(restored.GetSummary().IntegrityValid);
+    }
+
+    [Fact]
     public void Restore_RejectsSalesExceedingProductionAndAnUnknownSeller()
     {
         var scenario = Phase3Scenario.CreateWithBasicEconomy(123456);

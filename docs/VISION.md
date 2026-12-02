@@ -22,7 +22,10 @@ can work inside of, in first person, once a rendering frontend exists.
 2. **Systemic integration over isolated features.** A factory closing
    should be able to ripple into employment, consumption, delinquency,
    rents, property prices, other companies' results, equity markets, and
-   public revenue. Systems are not implemented as walled-off minigames.
+   public revenue. The game should be fun to return to because those
+   changes create fresh opportunities, trade-offs, and ways to recover.
+   Each major system participates in that shared world through the
+   people, resources, contracts, or events it genuinely affects.
 
 3. **Engine independence until it's actually needed.** Godot .NET is the
    planned future rendering/interaction frontend, but it is not

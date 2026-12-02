@@ -94,4 +94,4 @@ determinism over 30 days, and equivalence through a JSON save/load after
 day 173 of a 365-day run. Phase 4 checks the same year with production
 and household purchases. Integration tests cover purchase accounting,
 insufficient cash, stock contention, wage-funded purchases, and restores
-across payday and input exhaustion.
+across payday, input exhaustion, and a change in household membership.

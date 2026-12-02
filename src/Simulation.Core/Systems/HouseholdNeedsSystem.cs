@@ -179,7 +179,7 @@ public sealed class HouseholdNeedsSystem : ISimulationSystem
         var existingState = population.GetHouseholdNeedsState(householdId);
         if (existingState is not null)
         {
-            // Record satisfaction and finalize the day
+            existingState.UpdateNeedsProfile(existingState.NeedsProfile, memberCount);
             existingState.RecordSatisfaction(satisfied);
             existingState.FinalizeDay();
         }
